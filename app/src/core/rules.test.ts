@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { weekStart } from './dates';
 import { addPerson, tick, toggleAttendance } from './actions';
 import { compute, followUp, lcReportText, mgsReportText, nextSlot, reportText } from './rules';
-import { cohorts, coreGroup, retention, stillComing, withoutHelper } from './stats';
+import { retention, stillComing, trend, withoutHelper } from './stats';
 import { applyUpdates } from './updates';
 import { seed } from './seed';
 
@@ -317,16 +317,19 @@ describe('stats', () => {
     expect(s.n).toBeLessThanOrEqual(s.of);
   });
 
-  it('builds the week-by-week table, starting with the week of 11 Oct', () => {
-    const rows = cohorts(c);
-    expect(rows[0].week).toBe('2026-10-11');
-    expect(rows[0].size).toBe(25); // 26 minus the merged Josephine
-    expect(rows[0].cells[0]).not.toBeNull();
-    expect(rows.at(-1)!.cells.every(x => x === null)).toBe(true); // this week's people: no week after yet
+  it('splits the retention rate by whose people', () => {
+    const n = retention(c, 'Nelson'), e = retention(c, 'Ella'), all = retention(c);
+    expect(n.of + e.of).toBe(all.of);
+    expect(n.back + e.back).toBe(all.back);
   });
 
-  it('finds the core group and who has no helper', () => {
-    expect(coreGroup(c).people.map(p => p.name)).toContain('Tracy NeeQuaye');
+  it('compares the last 4 services with the 4 before', () => {
+    const t = trend(c);
+    expect(t.before).not.toBeNull();
+    expect(t.change).toBe(Math.round((t.now - t.before!) * 10) / 10);
+  });
+
+  it('finds who has no helper', () => {
     const none = withoutHelper(c).map(p => p.name);
     expect(none).not.toContain('Courage');
     expect(none).not.toContain('Lois Larbi');

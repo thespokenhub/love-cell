@@ -1,10 +1,9 @@
-import { Fragment } from 'react';
 import { fmtShort } from '../core/dates';
-import { cohorts, coreGroup, retention, stillComing, trend, withoutHelper } from '../core/stats';
+import { retention, stillComing, trend, withoutHelper } from '../core/stats';
 import { helperStats } from '../derive';
 import { useStore } from '../store';
 import { C, ownerOf } from '../theme';
-import { Ask, Av, Header, Seg, type Explain } from '../ui';
+import { Av, Header, Seg, type Explain } from '../ui';
 import { FirstTimersChart, OwnerSplit, ServiceChart } from './Charts';
 import { AfterEightCard, CameBackCard, NumberTiles, TitleRow, useExplain } from './Numbers';
 
@@ -13,18 +12,14 @@ export default function Stats() {
   return (
     <div className="page">
       <Header eyebrow="STATS" title="At a glance" sub={`Since ${c.svcs.length ? fmtShort(c.svcs[0].date) : '—'} · ${c.svcs.length} services`} />
-      <Seg fill value={ui.sv} onChange={sv => set({ sv })} options={[['retention', 'Retention'], ['attendance', 'Attendance'], ['helpers', 'Helpers']]} />
-      {ui.sv === 'retention' && <>
+      <Seg fill value={ui.sv} onChange={sv => set({ sv })} options={[['numbers', 'Numbers'], ['helpers', 'Helpers']]} />
+      {ui.sv === 'numbers' && <>
         <RetentionTiles />
-        <CohortCard />
-        <CameBackCard />
-        <AfterEightCard />
-      </>}
-      {ui.sv === 'attendance' && <>
-        <TrendCard />
+        <AverageCard />
         <ServiceChart count={8} />
+        <CameBackCard />
         <NumberTiles />
-        <CoreGroupCard />
+        <AfterEightCard />
         <FirstTimersChart />
         <OwnerSplit />
       </>}
@@ -33,79 +28,42 @@ export default function Stats() {
   );
 }
 
-const Tile = ({ label, value, note, color, e, onAsk }: { label: string; value: string; note: string; color?: string; e: Explain; onAsk: (e: Explain) => void }) => (
-  <div onClick={() => onAsk(e)} className="card tap" style={{ borderRadius: 16, padding: 14 }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-      <div className="small">{label}</div>
-      <Ask label={label} onClick={() => onAsk(e)} />
-    </div>
-    <div style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-0.03em', color: color || C.ink }}>{value}</div>
-    <div className="mono" style={{ fontSize: 11, color: C.muted }}>{note}</div>
-  </div>
-);
-
 function RetentionTiles() {
   const { c, go } = useStore();
   const x = useExplain();
   const r = retention(c), s = stillComing(c);
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 8 }}>
-      <Tile label="Retention rate" value={`${r.rate}%`} note={`${r.back} of ${r.of} came back`} color={C.accent} onAsk={x.show} e={{
-        title: 'Retention rate', value: `${r.rate}%`,
-        body: [
-          `Of the first-timers who've had a chance to come back, ${r.back} of ${r.of} came to at least one more service.`,
-          'People whose first visit was the latest service are left out until there has been another one.',
-          'This is the number to grow: it shows whether first-timers are staying.',
-        ],
-        action: { label: 'See who came once', onClick: () => go('people', { pf: 'once', po: 'all', pq: '', pv: 'people' }) },
-      }} />
-      <Tile label="Still coming" value={`${s.rate}%`} note={`${s.n} of ${s.of} seen in 3 weeks`} onAsk={x.show} e={{
-        title: 'Still coming', value: `${s.rate}%`,
-        body: [
-          `Of all ${s.of} first-timers so far, ${s.n} have been to a service in the last 3 weeks.`,
-          'Retention rate asks "did they come back at all?". This asks "are they still with us now?".',
-        ],
-        action: { label: 'See who to follow up', onClick: () => go('follow') },
-      }} />
-      {x.sheet}
+  const rn = retention(c, 'Nelson'), re = retention(c, 'Ella');
+  const e: Explain = {
+    title: 'Retention rate', value: `${r.rate}%`,
+    body: [
+      `Of the first-timers who've had a chance to come back, ${r.back} of ${r.of} came to at least one more service.`,
+      `Your people: ${rn.back} of ${rn.of} (${rn.rate}%). Ella's people: ${re.back} of ${re.of} (${re.rate}%).`,
+      'People whose first visit was the latest service are left out until there has been another one.',
+      `Still coming is different: of all ${s.of} first-timers, ${s.n} have been to a service in the last 3 weeks (${s.rate}%).`,
+    ],
+    action: { label: 'See who came once', onClick: () => go('people', { pf: 'once', po: 'all', pq: '', pv: 'people' }) },
+  };
+  const part = (label: string, color: string, v: { rate: number; back: number; of: number }) => (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.muted }}><span className="sq" style={{ background: color }} />{label}</div>
+      <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{v.rate}%</div>
+      <div className="mono" style={{ fontSize: 11, color: C.muted }}>{v.back} of {v.of}</div>
     </div>
   );
-}
-
-/** Each row is the people who first came in one week; each box is the share of them at a service 1, 2, 3… weeks later. */
-function CohortCard() {
-  const { c } = useStore();
-  const x = useExplain();
-  const rows = cohorts(c, 6);
-  const shade = (v: number) => `rgba(255, 91, 31, ${0.12 + (v / 100) * 0.88})`;
-  const e: Explain = {
-    title: 'Week by week',
-    body: [
-      'Each row is the people who came for the first time in one week, with how many of them there were.',
-      'Each box is how many of that group came to a service 1, 2, 3… weeks later. Darker means more came back.',
-      'A dash means that week hasn’t happened yet, or there was no service that week.',
-      'If the boxes stay dark along a row, that group is staying. If they fade, that group needs following up.',
-    ],
-  };
   return (
-    <div className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <TitleRow title="Week by week" onAsk={() => x.show(e)} sub={<div className="sub">How many of each week's new people came back later</div>} />
-      <div style={{ overflowX: 'auto' }} className="noscroll">
-        <div style={{ display: 'grid', gridTemplateColumns: '78px repeat(6, minmax(34px, 1fr))', gap: 4, minWidth: 300 }}>
-          <div className="label">FIRST CAME</div>
-          {[1, 2, 3, 4, 5, 6].map(i => <div key={i} className="label" style={{ textAlign: 'center' }}>+{i} WK</div>)}
-          {rows.map(r => <Fragment key={r.week}>
-            <div style={{ fontSize: 12, lineHeight: 1.2, alignSelf: 'center' }}>
-              <div style={{ fontWeight: 600 }}>{fmtShort(r.week)}</div>
-              <div className="mono" style={{ fontSize: 10, color: C.muted }}>{r.size} people</div>
-            </div>
-            {r.cells.map((v, i) => (
-              <div key={r.week + i} className="mono" style={{ height: 34, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600,
-                background: v == null ? C.track : shade(v), color: v == null ? C.faintText : v >= 55 ? '#FFF' : C.ink }}>
-                {v == null ? '–' : `${v}%`}
-              </div>
-            ))}
-          </Fragment>)}
+    <div onClick={() => x.show(e)} className="card pad tap" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <TitleRow title="Retention rate" onAsk={() => x.show(e)} sub={<div className="sub">First-timers who came back at least once</div>} />
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+        <div style={{ fontSize: 44, fontWeight: 600, letterSpacing: '-0.04em', lineHeight: 1, color: C.accent }}>{r.rate}%</div>
+        <div className="mono" style={{ fontSize: 12, color: C.muted }}>{r.back} of {r.of} came back</div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, borderTop: `1px solid ${C.divider}`, paddingTop: 12 }}>
+        {part("Nelson's", C.accent, rn)}
+        {part("Ella's", C.ella, re)}
+        <div>
+          <div style={{ fontSize: 12, color: C.muted }}>Still coming</div>
+          <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{s.rate}%</div>
+          <div className="mono" style={{ fontSize: 11, color: C.muted }}>{s.n} of {s.of}</div>
         </div>
       </div>
       {x.sheet}
@@ -113,13 +71,13 @@ function CohortCard() {
   );
 }
 
-function TrendCard() {
+function AverageCard() {
   const { c } = useStore();
   const x = useExplain();
   const t = trend(c);
   const up = (t.change ?? 0) > 0, down = (t.change ?? 0) < 0;
   const e: Explain = {
-    title: 'Lately', value: String(t.now),
+    title: 'Average attendance', value: String(t.now),
     body: [
       `On average, ${t.now} people came to each of the last 4 services.`,
       t.before != null ? `The 4 before that averaged ${t.before}.` : 'There aren’t 8 services yet to compare.',
@@ -128,7 +86,7 @@ function TrendCard() {
   };
   return (
     <div className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <TitleRow title="Lately" onAsk={() => x.show(e)} sub={<div className="sub">Average at the last 4 services</div>} />
+      <TitleRow title="Average attendance" onAsk={() => x.show(e)} sub={<div className="sub">At the last 4 services, compared with the 4 before</div>} />
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
         <div style={{ fontSize: 40, fontWeight: 600, letterSpacing: '-0.04em', lineHeight: 1 }}>{t.now}</div>
         {t.change != null && (
@@ -136,36 +94,6 @@ function TrendCard() {
             {up ? '+' : ''}{t.change} vs the 4 before ({t.before})
           </div>
         )}
-      </div>
-      {x.sheet}
-    </div>
-  );
-}
-
-function CoreGroupCard() {
-  const { c, set } = useStore();
-  const x = useExplain();
-  const g = coreGroup(c);
-  const e: Explain = {
-    title: 'Core group', value: String(g.people.length),
-    body: [
-      `Members who came to at least 3 in 4 of the last ${g.services} services.`,
-      'These are the people you can count on, and the people most ready to help others.',
-    ],
-  };
-  return (
-    <div className="card" style={{ padding: '6px 14px 4px', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ padding: '10px 0 8px' }}>
-        <TitleRow title={`Core group · ${g.people.length}`} onAsk={() => x.show(e)} sub={<div className="sub">At 3 in 4 of the last {g.services} services</div>} />
-      </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingBottom: 12 }}>
-        {g.people.map(p => (
-          <div key={p.id} onClick={() => set({ personId: p.id })} className="tap"
-            style={{ display: 'flex', alignItems: 'center', gap: 6, height: 30, padding: '0 10px 0 4px', borderRadius: 9, border: `1px solid ${C.line}`, fontSize: 13 }}>
-            <Av name={p.name} o={ownerOf(p)} size={22} radius={6} font={10} />{p.name}
-          </div>
-        ))}
-        {!g.people.length && <div className="small">Nobody yet.</div>}
       </div>
       {x.sheet}
     </div>

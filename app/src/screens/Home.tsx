@@ -99,7 +99,7 @@ export default function Home() {
           <div className="big">{firsts.length}</div>
           <div className="mono" style={{ fontSize: 11, color: C.up }}>{newWeek} of them new this week</div>
         </div>
-        <div onClick={() => go('stats', { sv: 'retention' })} className="tap" style={{ padding: 14, borderRight: `1px solid ${C.line}` }}>
+        <div onClick={() => go('stats', { sv: 'numbers' })} className="tap" style={{ padding: 14, borderRight: `1px solid ${C.line}` }}>
           <div className="small">Retention</div>
           <div className="big">{ret.rate}%</div>
           <div className="mono" style={{ fontSize: 11, color: C.muted }}>{ret.back} of {ret.of} came back</div>
@@ -142,7 +142,7 @@ export default function Home() {
       <div onClick={() => go('stats')} className="card tap" style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ flex: 1 }}>
           <div className="card-title">Retention, attendance and helpers</div>
-          <div className="small">Week-by-week returns, averages, who has no helper yet</div>
+          <div className="small">Retention, averages, and who has no helper yet</div>
         </div>
         <div style={{ fontSize: 14, fontWeight: 600, color: C.link }}>Stats →</div>
       </div>

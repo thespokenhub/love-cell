@@ -36,7 +36,7 @@ export interface UI {
   /** Follow up tab: who to reach, or the weekly care ticks. */
   fv: 'reach' | 'care';
   /** Stats tab section. */
-  sv: 'retention' | 'attendance' | 'helpers';
+  sv: 'numbers' | 'helpers';
   careTask: Task;
   co: OwnerFilter;
   ftMode: 'week' | 'service';
@@ -53,7 +53,7 @@ export interface UI {
 }
 
 const initialUI: UI = {
-  tab: 'home', svcId: null, mf: 'all', q: '', pf: 'all', po: 'all', pq: '', pv: 'people', fv: 'reach', sv: 'retention', careTask: 'pray',
+  tab: 'home', svcId: null, mf: 'all', q: '', pf: 'all', po: 'all', pq: '', pv: 'people', fv: 'reach', sv: 'numbers', careTask: 'pray',
   co: 'all', ftMode: 'week', personId: null, reportId: null, sheet: null, assignFor: null, meetingId: null, add: null, feedback: false, svcMode: 'back',
 };
 

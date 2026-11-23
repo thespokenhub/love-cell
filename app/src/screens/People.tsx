@@ -122,8 +122,8 @@ function Helpers({ helpers }: { helpers: PersonView[] }) {
           </div>
         ))}
       </div>
-      {helpers.map(h => {
-        const hs = helperStats(data, c, h);
+      {/* Helpers looking after the most people come first. */}
+      {helpers.map(h => ({ h, hs: helperStats(data, c, h) })).sort((a, b) => b.hs.mine.length - a.hs.mine.length).map(({ h, hs }) => {
         return (
           <div key={h.id} className="card list" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -174,43 +174,63 @@ function PersonRow({ p }: { p: PersonView }) {
   );
 }
 
-/** Everyone grouped under the helper looking after them, with the people who have nobody yet at the top. */
+/** Helpers with people first (most people at the top), then helpers with nobody yet, then the people who have no helper. */
 function ByHelper({ helpers }: { helpers: PersonView[] }) {
   const { data, c, ui, set } = useStore();
   const own = (p: PersonView) => ui.po === 'all' || p.owner === ui.po;
   const none = withoutHelper(c).filter(own);
+  const groups = helpers.map(h => ({ h, mine: helperStats(data, c, h).mine.filter(own) }));
+  const busy = groups.filter(g => g.mine.length).sort((a, b) => b.mine.length - a.mine.length);
+  const idle = groups.filter(g => !g.mine.length);
+  const assign = (id: string) => set({ sheet: 'assign', assignFor: id });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <Seg value={ui.po} onChange={po => set({ po })} options={[['all', 'Both'], ['Nelson', "Nelson's"], ['Ella', "Ella's"]]} style={{ alignSelf: 'flex-start' }} />
+      <div className="small" style={{ padding: '0 2px' }}>
+        {busy.reduce((n, g) => n + g.mine.length, 0)} people have a helper · <span style={{ color: none.length ? C.down : C.muted, fontWeight: 600 }}>{none.length} don't yet</span> (at the bottom)
+      </div>
+      {busy.map(({ h, mine }) => (
+        <div key={h.id} className="card list" style={{ padding: '0 14px', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 0 8px' }}>
+            <div onClick={() => set({ personId: h.id })} className="tap" style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Av name={h.name} o={ownerOf(h)} size={32} radius={10} font={13} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>{h.name}</div>
+                <div className="small">{mine.length === 1 ? '1 person' : `${mine.length} people`}</div>
+              </div>
+            </div>
+            <div onClick={() => assign(h.id)} className="pill-btn outline">Assign</div>
+          </div>
+          {mine.map(p => <PersonRow key={p.id} p={p} />)}
+        </div>
+      ))}
+      {idle.length > 0 && (
+        <div className="card list" style={{ padding: '0 14px', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ padding: '12px 0 8px' }}>
+            <div className="card-title">Helpers with nobody yet · {idle.length}</div>
+            <div className="small">Tap Assign to give them people.</div>
+          </div>
+          {idle.map(({ h }) => (
+            <div key={h.id} className="row" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0' }}>
+              <div onClick={() => set({ personId: h.id })} className="tap" style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Av name={h.name} o={ownerOf(h)} size={28} radius={8} font={11} />
+                <span style={{ fontSize: 14, fontWeight: 500 }}>{h.name}</span>
+              </div>
+              <div onClick={() => assign(h.id)} className="pill-btn outline">Assign</div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="card list" style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', borderColor: none.length ? '#F3C1B4' : C.line }}>
         <div style={{ padding: '14px 0 10px' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <div className="card-title" style={{ flex: 1, color: none.length ? C.down : C.ink }}>No helper yet</div>
             <div className="mono" style={{ fontSize: 13, fontWeight: 600, color: C.muted }}>{none.length}</div>
           </div>
-          <div className="small">{none.length ? 'Open someone and pick their helper under "Looked after by", or tap Assign on a helper below.' : 'Everyone has a helper.'}</div>
+          <div className="small">{none.length ? 'Open someone and pick their helper under "Looked after by", or tap Assign on a helper above.' : 'Everyone has a helper.'}</div>
         </div>
         {none.map(p => <PersonRow key={p.id} p={p} />)}
       </div>
-      {helpers.map(h => {
-        const mine = helperStats(data, c, h).mine.filter(own);
-        return (
-          <div key={h.id} className="card list" style={{ padding: '0 14px', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 0 8px' }}>
-              <div onClick={() => set({ personId: h.id })} className="tap" style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Av name={h.name} o={ownerOf(h)} size={32} radius={10} font={13} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 600 }}>{h.name}</div>
-                  <div className="small">{mine.length === 1 ? '1 person' : `${mine.length} people`}</div>
-                </div>
-              </div>
-              <div onClick={() => set({ sheet: 'assign', assignFor: h.id })} className="pill-btn outline">Assign</div>
-            </div>
-            {mine.map(p => <PersonRow key={p.id} p={p} />)}
-            {mine.length === 0 && <div className="row small" style={{ padding: '10px 0 12px' }}>Nobody yet.</div>}
-          </div>
-        );
-      })}
     </div>
   );
 }
