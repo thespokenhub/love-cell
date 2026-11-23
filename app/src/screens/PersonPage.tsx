@@ -76,6 +76,16 @@ export default function PersonPage({ p }: { p: PersonView }) {
           </div>
         )}
 
+        {!isLeader && !p.left && p.occasional && (
+          <div style={{ background: '#E3EEF5', borderRadius: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#2F5D7C' }}>Comes now and then</div>
+              <div className="small">Marked on {fmt(p.occasional)}. Not flagged when they miss services; you'll see them in Follow up after 4 weeks away.</div>
+            </div>
+            <div onClick={() => { patch({ occasional: null }); flash(p.name + ' is back to every week'); }} className="pill-btn" style={{ background: '#FFF', border: '1px solid #C9D9E4' }}>Every week now</div>
+          </div>
+        )}
+
         {!isLeader && p.helper && <HelperCard p={p} />}
 
         {!isLeader && !p.helper && !p.left && (
@@ -157,8 +167,12 @@ export default function PersonPage({ p }: { p: PersonView }) {
             <Seg<Kind> fill value={p.kind} onChange={kind => patch({ kind })} options={[['first', 'First-timer'], ['old', 'Old member']]} />
           </div>
         )}
+        {!isLeader && !p.left && !p.occasional && (
+          <div onClick={() => { patch({ occasional: today }); flash(p.name + ' marked as coming now and then'); }} className="tap"
+            style={{ height: 46, borderRadius: 12, border: `1px solid ${C.line}`, background: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 500, color: '#2F5D7C' }}>They come now and then</div>
+        )}
         {!isLeader && !p.left && (
-          <div onClick={() => { patch({ left: today, helper: false }); flash(p.name + ' marked as stopped coming'); }} className="tap"
+          <div onClick={() => { patch({ left: today, helper: false, occasional: null }); flash(p.name + ' marked as stopped coming'); }} className="tap"
             style={{ height: 46, borderRadius: 12, border: `1px solid ${C.line}`, background: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 500, color: C.down }}>They won't be coming anymore</div>
         )}
       </div>

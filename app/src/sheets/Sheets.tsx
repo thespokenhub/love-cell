@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { addDays, fmt, fmtLong, fmtShort } from '../core/dates';
-import { addPerson, deleteMeeting, patchPerson, setMgs, shiftMeeting, toggleMeeting } from '../core/actions';
-import { dispName, meetingPeople, mgsCounts, mgsReportText, reportText, SVC_NAME } from '../core/rules';
-import type { MgsExtra, Owner } from '../core/types';
+import { addPerson, deleteMeeting, patchPerson, setLc, setMgs, shiftMeeting, toggleMeeting } from '../core/actions';
+import { dispName, lcCounts, lcExtra, lcReportText, meetingPeople, mgsCounts, mgsReportText, reportText, SVC_NAME } from '../core/rules';
+import type { LcExtra, MgsExtra, Owner } from '../core/types';
 import { useStore } from '../store';
 import { C, OWN, ownerOf } from '../theme';
 import { Av, Seg, Sheet, Switch, TickBox } from '../ui';
@@ -76,7 +76,7 @@ const ABSENT_KEY = 'lovecell-report-absent';
 export function ReportSheet({ svcId }: { svcId: string }) {
   const { data, slots, set, commit } = useStore();
   const [copied, setCopied] = useState(false);
-  const [mode, setMode] = useState<'list' | 'mgs'>('list');
+  const [mode, setMode] = useState<'list' | 'extra'>('list');
   // Remembered on this phone, so the choice sticks from one service to the next.
   const [withAbsent, setWithAbsent] = useState(() => { try { return localStorage.getItem(ABSENT_KEY) !== 'off'; } catch { return true; } });
   const flipAbsent = () => {
@@ -86,12 +86,16 @@ export function ReportSheet({ svcId }: { svcId: string }) {
   const slot = slots.find(s => s.id === svcId);
   if (!slot) return null;
   const isMgs = slot.type === 'MGS';
-  const showMgs = isMgs && mode === 'mgs';
+  const showMgs = isMgs && mode === 'extra';
+  const showLc = !isMgs && mode === 'extra';
   const r = reportText(data, slot, withAbsent);
-  const text = showMgs ? mgsReportText(data, slot) : r.text;
+  const text = showMgs ? mgsReportText(data, slot) : showLc ? lcReportText(data, slot) : r.text;
   const n = mgsCounts(data, slot);
   const x = slot.mgs || {};
   const save = (patch: MgsExtra) => commit(setMgs(data, slot, patch));
+  const lc = lcExtra(data, slot);
+  const ln = lcCounts(data, slot);
+  const saveLc = (patch: LcExtra) => commit(setLc(data, slot, patch));
   const num = (v: string) => (v.trim() === '' ? undefined : Math.max(0, Math.floor(+v) || 0));
   const close = () => set({ reportId: null });
   const done = () => { setCopied(true); setTimeout(() => setCopied(false), 1800); };
@@ -128,7 +132,7 @@ export function ReportSheet({ svcId }: { svcId: string }) {
           <div className="badge" style={{ background: C.track, color: C.muted }}>{r.absent} absent</div>
         </div>
       </div>
-      {isMgs && <Seg fill style={{ flex: 'none' }} value={mode} onChange={setMode} options={[['list', 'Attendance list'], ['mgs', 'Service report']]} />}
+      <Seg fill style={{ flex: 'none' }} value={mode} onChange={setMode} options={[['list', 'Attendance list'], ['extra', isMgs ? 'Service report' : 'Cell report']]} />
       <div className="noscroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {showMgs ? <>
           <div className="small" style={{ lineHeight: 1.45 }}>
@@ -142,6 +146,31 @@ export function ReportSheet({ svcId }: { svcId: string }) {
             {field('mgs-buses', 'ORGANIZED BUSES', x.buses, v => save({ buses: num(v) }))}
           </div>
           {field('mgs-cost', 'TOTAL COST OF BUSING', x.cost, v => save({ cost: v }), false)}
+        </> : showLc ? <>
+          <div className="small" style={{ lineHeight: 1.45 }}>
+            From attendance: {ln.ss + ln.cs + ln.shepherds} leaders, {ln.members} members and {ln.firstTimers} first-timers. Venue, times and offering carry over from the last LC Live.
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            {field('lc-mc', 'MC', lc.mc, v => saveLc({ mc: v }), false)}
+            {field('lc-venue', 'VENUE', lc.venue, v => saveLc({ venue: v }), false)}
+            {field('lc-start', 'STARTED', lc.start, v => saveLc({ start: v }), false)}
+            {field('lc-end', 'CLOSED', lc.end, v => saveLc({ end: v }), false)}
+            {field('lc-pastors', 'PASTORS', lc.pastors, v => saveLc({ pastors: num(v) }))}
+            {field('lc-offering', 'OFFERING', lc.offering, v => saveLc({ offering: v }), false)}
+            {field('lc-midweek', 'MIDWEEK OFFERING', lc.midweek, v => saveLc({ midweek: v }), false)}
+            {field('lc-bus', 'BUS OFFERING', lc.bus, v => saveLc({ bus: v }), false)}
+          </div>
+          {field('lc-preacher', 'PREACHER', lc.preacher, v => saveLc({ preacher: v }), false)}
+          {field('lc-title', 'MESSAGE TITLE', lc.title, v => saveLc({ title: v }), false)}
+          <div onClick={() => saveLc({ communion: !lc.communion })} className="tap" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ flex: 1, fontSize: 14 }}>Communion</div>
+            <Switch on={!!lc.communion} color={C.ink} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            {field('lc-altar', 'ALTAR CALL', lc.altar, v => saveLc({ altar: num(v) }))}
+            {field('lc-evangelism', 'CELL EVANGELISM', lc.evangelism, v => saveLc({ evangelism: num(v) }))}
+          </div>
+          {field('lc-events', 'SPECTACULAR EVENTS', lc.events, v => saveLc({ events: v }), false)}
         </> : (
           <div onClick={flipAbsent} className="tap" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, fontSize: 14 }}>Add who was absent</div>

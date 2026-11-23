@@ -11,6 +11,8 @@ export interface Person {
   helper?: boolean;
   helperId?: string | null;
   left?: string | null;
+  /** Not with the cell week to week, but comes now and then (date marked). */
+  occasional?: string | null;
 }
 
 export interface Service {
@@ -19,6 +21,25 @@ export interface Service {
   date: string;
   /** MGS only: the figures for the Mega Gathering Service report that the app can't count. */
   mgs?: MgsExtra;
+  /** LC Live only: what the cell report needs that attendance can't count. */
+  lc?: LcExtra;
+}
+
+export interface LcExtra {
+  mc?: string;
+  venue?: string;
+  start?: string;
+  end?: string;
+  pastors?: number;
+  offering?: string;
+  midweek?: string;
+  bus?: string;
+  preacher?: string;
+  title?: string;
+  communion?: boolean;
+  altar?: number;
+  evangelism?: number;
+  events?: string;
 }
 
 export interface MgsExtra {
@@ -64,7 +85,7 @@ export interface Slot extends Service {
   isNew?: boolean;
 }
 
-export type StatusKey = 'leader' | 'old' | 'none' | 'new' | 'regular' | 'onoff' | 'followup' | 'left';
+export type StatusKey = 'leader' | 'old' | 'none' | 'new' | 'regular' | 'onoff' | 'followup' | 'left' | 'occasional';
 
 export interface PersonView extends Person {
   visits: Service[];

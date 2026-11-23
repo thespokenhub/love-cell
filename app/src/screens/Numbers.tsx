@@ -11,12 +11,12 @@ import { Ask, ExplainSheet, type Explain } from '../ui';
 const mean = (l: number[]) => (l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : 0);
 const plural = (n: number) => `${n} service${n === 1 ? '' : 's'}`;
 
-function useExplain() {
+export function useExplain() {
   const [e, setE] = useState<Explain | null>(null);
   return { show: setE, sheet: e && <ExplainSheet e={e} onClose={() => setE(null)} /> };
 }
 
-const TitleRow = ({ title, sub, onAsk }: { title: string; sub?: React.ReactNode; onAsk: () => void }) => (
+export const TitleRow = ({ title, sub, onAsk }: { title: string; sub?: React.ReactNode; onAsk: () => void }) => (
   <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
     <div style={{ flex: 1, minWidth: 0 }}>
       <div className="card-title">{title}</div>

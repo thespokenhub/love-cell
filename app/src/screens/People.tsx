@@ -4,6 +4,7 @@ import { dispName, meetingPeople } from '../core/rules';
 import type { PersonView } from '../core/types';
 import { attShort, firstTimers, helperStats, members } from '../derive';
 import { useStore, type PeopleFilter } from '../store';
+import { withoutHelper } from '../core/stats';
 import { C, ownerOf, statusOf } from '../theme';
 import { Av, Header, Seg } from '../ui';
 
@@ -16,8 +17,8 @@ export default function People() {
   return (
     <div className="page" style={{ gap: 10 }}>
       <Header eyebrow="LOVE CELL" title="People" sub={`${m.length} people · ${firsts.length} first-timers · ${olds.length} old members`} />
-      <Seg fill value={ui.pv} onChange={pv => set({ pv })} options={[['people', 'Everyone'], ['helpers', `Helpers · ${helpers.length}`]]} />
-      {ui.pv === 'helpers' ? <Helpers helpers={helpers} /> : <Everyone />}
+      <Seg fill value={ui.pv} onChange={pv => set({ pv })} options={[['people', 'Everyone'], ['byhelper', 'By helper'], ['helpers', `Helpers · ${helpers.length}`]]} />
+      {ui.pv === 'helpers' ? <Helpers helpers={helpers} /> : ui.pv === 'byhelper' ? <ByHelper helpers={helpers} /> : <Everyone />}
     </div>
   );
 }
@@ -38,6 +39,7 @@ function Everyone() {
     ['none', 'Not seen yet', c.people.filter(p => p.key === 'none')],
     ['old', 'Old members', c.people.filter(p => p.kind === 'old' && !p.left)],
     ['leaders', 'Leaders', c.people.filter(p => p.kind === 'leader')],
+    ['occasional', 'Now and then', c.people.filter(p => p.key === 'occasional')],
     ['left', 'Stopped coming', c.people.filter(p => p.left && p.kind !== 'leader')],
   ];
   const active = FD.find(f => f[0] === ui.pf) || FD[0];
@@ -140,12 +142,8 @@ function Helpers({ helpers }: { helpers: PersonView[] }) {
               ))}
             </div>
             {hs.mine.length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', paddingLeft: 6 }}>
-                {hs.mine.slice(0, 5).map(p => {
-                  const o = ownerOf(p);
-                  return <div key={p.id} className="av" style={{ width: 28, height: 28, marginLeft: -6, borderRadius: 9, background: o.solid, color: o.onSolid, border: '2px solid #FFF', fontSize: 11 }}>{p.name[0]}</div>;
-                })}
-                <div className="mono" style={{ marginLeft: 6, fontSize: 11, color: C.muted }}>{hs.mine.length > 5 ? '+' + (hs.mine.length - 5) : ''}</div>
+              <div style={{ display: 'flex', flexDirection: 'column', marginTop: -4 }}>
+                {hs.mine.map(p => <PersonRow key={p.id} p={p} />)}
               </div>
             )}
           </div>
@@ -155,6 +153,64 @@ function Helpers({ helpers }: { helpers: PersonView[] }) {
         <div className="card list" style={{ padding: 18, fontSize: 14, color: '#3A3934', lineHeight: 1.5 }}>No helpers yet. Make someone a helper, then assign new people to them.</div>
       )}
       <div onClick={() => set({ sheet: 'pick' })} className="dashed-btn"><span>+</span>Make someone a helper</div>
+    </div>
+  );
+}
+
+/** One person in a short list: tap to open their page. */
+function PersonRow({ p }: { p: PersonView }) {
+  const { c, set } = useStore();
+  const s = statusOf(p);
+  return (
+    <div onClick={() => set({ personId: p.id })} className="row tap" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0' }}>
+      <Av name={p.name} o={ownerOf(p)} size={28} radius={8} font={11} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dispName(p)}</div>
+        <span style={{ fontSize: 11, fontWeight: 500, padding: '1px 6px', borderRadius: 5, background: s.bg, color: s.fg }}>{p.label}</span>
+      </div>
+      <div className="mono" style={{ fontSize: 12, fontWeight: 600 }}>{attShort(p, c)}</div>
+      <div className="mono" style={{ width: 46, textAlign: 'right', fontSize: 11, color: C.muted }}>{p.lastSeen ? fmtShort(p.lastSeen) : '—'}</div>
+    </div>
+  );
+}
+
+/** Everyone grouped under the helper looking after them, with the people who have nobody yet at the top. */
+function ByHelper({ helpers }: { helpers: PersonView[] }) {
+  const { data, c, ui, set } = useStore();
+  const own = (p: PersonView) => ui.po === 'all' || p.owner === ui.po;
+  const none = withoutHelper(c).filter(own);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <Seg value={ui.po} onChange={po => set({ po })} options={[['all', 'Both'], ['Nelson', "Nelson's"], ['Ella', "Ella's"]]} style={{ alignSelf: 'flex-start' }} />
+      <div className="card list" style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', borderColor: none.length ? '#F3C1B4' : C.line }}>
+        <div style={{ padding: '14px 0 10px' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <div className="card-title" style={{ flex: 1, color: none.length ? C.down : C.ink }}>No helper yet</div>
+            <div className="mono" style={{ fontSize: 13, fontWeight: 600, color: C.muted }}>{none.length}</div>
+          </div>
+          <div className="small">{none.length ? 'Open someone and pick their helper under "Looked after by", or tap Assign on a helper below.' : 'Everyone has a helper.'}</div>
+        </div>
+        {none.map(p => <PersonRow key={p.id} p={p} />)}
+      </div>
+      {helpers.map(h => {
+        const mine = helperStats(data, c, h).mine.filter(own);
+        return (
+          <div key={h.id} className="card list" style={{ padding: '0 14px', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 0 8px' }}>
+              <div onClick={() => set({ personId: h.id })} className="tap" style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Av name={h.name} o={ownerOf(h)} size={32} radius={10} font={13} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 15, fontWeight: 600 }}>{h.name}</div>
+                  <div className="small">{mine.length === 1 ? '1 person' : `${mine.length} people`}</div>
+                </div>
+              </div>
+              <div onClick={() => set({ sheet: 'assign', assignFor: h.id })} className="pill-btn outline">Assign</div>
+            </div>
+            {mine.map(p => <PersonRow key={p.id} p={p} />)}
+            {mine.length === 0 && <div className="row small" style={{ padding: '10px 0 12px' }}>Nobody yet.</div>}
+          </div>
+        );
+      })}
     </div>
   );
 }

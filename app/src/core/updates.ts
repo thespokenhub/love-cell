@@ -177,7 +177,12 @@ function update3(S: Data): Data {
   return T;
 }
 
-const UPDATES = [update1, update2, update3];
+/** Update 4 (23 Nov 2026): George is Emmanuella George. */
+function update4(S: Data): Data {
+  return { ...S, people: S.people.map(p => (p.owner === 'Nelson' && norm(p.name) === 'george' ? { ...p, name: 'Emmanuella George' } : p)) };
+}
+
+const UPDATES = [update1, update2, update3, update4];
 
 /** Runs any updates this data hasn't had yet. Returns the same object when there's nothing to do. */
 export function applyUpdates(S: Data): Data {

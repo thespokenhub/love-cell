@@ -1,19 +1,19 @@
 import Attendance, { MarkBar } from './screens/Attendance';
-import Care from './screens/Care';
 import Home from './screens/Home';
 import People from './screens/People';
 import PersonPage from './screens/PersonPage';
 import FollowUp from './screens/FollowUp';
+import Stats from './screens/Stats';
 import { AddSheet, AssignSheet, MeetingSheet, PickSheet, ReportSheet } from './sheets/Sheets';
 import FeedbackSheet from './sheets/Feedback';
 import { useStore, type Tab } from './store';
 
-const TABS: [Tab, string][] = [['home', 'Home'], ['mark', 'Attendance'], ['follow', 'Follow up'], ['care', 'Care'], ['people', 'People']];
+const TABS: [Tab, string][] = [['home', 'Home'], ['mark', 'Attendance'], ['follow', 'Follow up'], ['people', 'People'], ['stats', 'Stats']];
 
 export default function App() {
   const { c, ui, go, toast, scrollRef } = useStore();
   const person = ui.personId ? c.byId[ui.personId] : null;
-  const Screen = { home: Home, mark: Attendance, follow: FollowUp, care: Care, people: People }[ui.tab];
+  const Screen = { home: Home, mark: Attendance, follow: FollowUp, people: People, stats: Stats }[ui.tab];
 
   return (
     <div className="phone">

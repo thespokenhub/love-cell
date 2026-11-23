@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { weekStart } from './dates';
 import { addPerson, tick, toggleAttendance } from './actions';
-import { compute, followUp, mgsReportText, nextSlot, reportText } from './rules';
+import { compute, followUp, lcReportText, mgsReportText, nextSlot, reportText } from './rules';
+import { cohorts, coreGroup, retention, stillComing, withoutHelper } from './stats';
 import { applyUpdates } from './updates';
 import { seed } from './seed';
 
@@ -106,7 +107,7 @@ describe('update 1: full names and November', () => {
   const named = (n: string) => S.people.filter(p => p.name === n);
 
   it('runs once', () => {
-    expect(S.v).toBe(3);
+    expect(S.v).toBe(4);
     expect(applyUpdates(S)).toBe(S);
   });
 
@@ -246,5 +247,89 @@ describe('actions', () => {
   it('stores weekly ticks by the week start', () => {
     const T = tick(seed(), 'pray', 'p4', TODAY);
     expect(T.care!.pray!['2026-10-18']).toEqual(['p4']);
+  });
+});
+
+describe('update 4 and now-and-then', () => {
+  const S = applyUpdates(seed());
+
+  it('renames George', () => {
+    expect(S.people.some(p => p.name === 'George')).toBe(false);
+    expect(S.people.filter(p => p.name === 'Emmanuella George')).toHaveLength(1);
+  });
+
+  it('keeps people who come now and then off the 3-week flag, the absent list and the follow-up lists', () => {
+    const derrick = S.people.find(p => p.name === 'Derrick')!;
+    const T = { ...S, people: S.people.map(p => (p.id === derrick.id ? { ...p, occasional: '2026-11-20' } : p)) };
+    const c = compute(T, '2026-11-23');
+    const d = c.byId[derrick.id];
+    expect(d.label).toBe('Comes now and then');
+    expect(d.flagged).toBe(false);
+    const groups = followUp(c);
+    expect(groups.find(g => g.key === 'gone')!.people.map(x => x.p.id)).not.toContain(derrick.id);
+    expect(groups.find(g => g.key === 'now')!.people.map(x => x.p.id)).toContain(derrick.id);
+    const m15 = T.services.find(s => s.date === '2026-11-15')!;
+    expect(reportText(T, m15, true).text).not.toContain('Derrick');
+  });
+});
+
+describe('LC Live cell report', () => {
+  const S = applyUpdates(seed());
+  const l4 = S.services.find(s => s.date === '2026-11-04')!;
+
+  it('counts the leaders and members the way the cell report asks', () => {
+    const t = lcReportText(S, { ...l4, lc: { mc: 'Lampo', venue: 'BeRock Hostel', start: '7:30pm', end: '9:00pm', offering: 'All digital', preacher: 'Bishop Isaac Oti Boateng', title: 'Success through the Spirit 3' } });
+    expect(t).toContain('*Name of MC:* Lampo');
+    expect(t).toContain('7:30pm to 9:00pm');
+    expect(t).toContain('*Attendance*: 20');
+    expect(t).toContain('2. Senior Shepherd: 1');
+    expect(t).toContain('3. Cell Shepherd: 1');
+    expect(t).toContain('4. Shepherds: 1');
+    expect(t).toContain('5. Members: 17');
+    expect(t).toContain('6. First timers: 0');
+    expect(t).toContain('* Communion?: No');
+    expect(t).toContain('*Spectacular events*: N/A');
+  });
+
+  it('carries the venue and times over from the last LC Live', () => {
+    const T = { ...S, services: S.services.map(s => (s.id === l4.id ? { ...s, lc: { venue: 'BeRock Hostel', start: '7:30pm', end: '9:00pm', mc: 'Lampo' } } : s)) };
+    const l11 = T.services.find(s => s.date === '2026-11-11')!;
+    const t = lcReportText(T, l11);
+    expect(t).toContain('*Venue cell meeting was held:* BeRock Hostel');
+    expect(t).toContain('7:30pm to 9:00pm');
+    expect(t.split('\n')[1]).toBe('*Name of MC:* '); // MC is not carried over
+    expect(t).toContain('6. First timers: 1'); // Courage
+  });
+});
+
+describe('stats', () => {
+  const c = compute(applyUpdates(seed()), '2026-11-23');
+
+  it('works out the retention rate from people who had a chance to come back', () => {
+    const r = retention(c);
+    expect(r.of).toBeGreaterThan(0);
+    expect(r.back).toBeLessThanOrEqual(r.of);
+    expect(r.rate).toBe(Math.round((r.back / r.of) * 100));
+  });
+
+  it('counts still coming within all first-timers', () => {
+    const s = stillComing(c);
+    expect(s.n).toBeLessThanOrEqual(s.of);
+  });
+
+  it('builds the week-by-week table, starting with the week of 11 Oct', () => {
+    const rows = cohorts(c);
+    expect(rows[0].week).toBe('2026-10-11');
+    expect(rows[0].size).toBe(25); // 26 minus the merged Josephine
+    expect(rows[0].cells[0]).not.toBeNull();
+    expect(rows.at(-1)!.cells.every(x => x === null)).toBe(true); // this week's people: no week after yet
+  });
+
+  it('finds the core group and who has no helper', () => {
+    expect(coreGroup(c).people.map(p => p.name)).toContain('Tracy NeeQuaye');
+    const none = withoutHelper(c).map(p => p.name);
+    expect(none).not.toContain('Courage');
+    expect(none).not.toContain('Lois Larbi');
+    expect(none).toContain('Kezia');
   });
 });

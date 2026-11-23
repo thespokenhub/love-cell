@@ -1,6 +1,6 @@
 import { addDays, days, fmt, fmtSlashLong, wd, weekStart } from './dates';
 import { ELLA, FRED, NELSON } from './seed';
-import type { Data, Person, PersonView, Service, Slot, SvcType, Task } from './types';
+import type { Data, LcExtra, Person, PersonView, Service, Slot, SvcType, Task } from './types';
 
 export const SVC_NAME: Record<SvcType, string> = { MGS: 'MGS', LC: 'LC Live' };
 
@@ -50,8 +50,9 @@ export function compute(S: Data, todayIn: string): Computed {
       }
     }
     if (p.left && p.kind !== 'leader') { r.key = 'left'; r.label = 'Stopped coming'; }
+    else if (p.occasional && p.kind !== 'leader') { r.key = 'occasional'; r.label = 'Comes now and then'; }
     r.helper = !!p.helper && !p.left && p.kind !== 'leader';
-    r.flagged = p.id !== NELSON && !p.left && !!ls && (r.since ?? 0) >= FLAG_DAYS;
+    r.flagged = p.id !== NELSON && !p.left && !p.occasional && !!ls && (r.since ?? 0) >= FLAG_DAYS;
     return r;
   });
   const byId: Record<string, PersonView> = {};
@@ -78,7 +79,7 @@ export function absentFrom(S: Data, slot: Service): Person[] {
   const set = new Set(S.att[slot.id] || []);
   const cameBefore = (id: string) => S.services.some(s => s.date < slot.date && (S.att[s.id] || []).includes(id));
   return S.people.filter(p => !set.has(p.id) && (p.kind === 'leader' ||
-    ((!p.left || p.left > slot.date) && cameBefore(p.id))));
+    ((!p.left || p.left > slot.date) && !p.occasional && cameBefore(p.id))));
 }
 
 /** Ella first, then Nelson's people, then Ella's people, in the order they were added. */
@@ -181,7 +182,7 @@ export const TASKS: { k: Task; label: string; short: string; hint: string }[] = 
 export const meetingPeople = (people: PersonView[]) => people.filter(p => p.id === ELLA || p.helper);
 
 export interface FollowGroup {
-  key: 'missed' | 'once' | 'gone';
+  key: 'missed' | 'once' | 'gone' | 'now';
   title: string;
   /** The rule, in plain words. */
   rule: string;
@@ -193,11 +194,12 @@ export interface FollowGroup {
  * - missed: came to the service before last, but not the last one
  * - once: came once, at least a week ago, and hasn't been back
  * - gone: not seen for 3+ weeks
+ * - now: people who come now and then, not seen for 4+ weeks (a gentle check-in)
  * Leaders and people who stopped coming are left out.
  */
 export function followUp(c: Computed): FollowGroup[] {
   const { svcs, sets, today } = c;
-  const members = c.people.filter(p => p.kind !== 'leader' && !p.left);
+  const members = c.people.filter(p => p.kind !== 'leader' && !p.left && !p.occasional);
   const used = new Set<string>();
   const take = (l: { p: PersonView; reason: string }[]) => l.filter(x => !used.has(x.p.id) && used.add(x.p.id));
   const svcLabel = (s: Service) => `${SVC_NAME[s.type]} ${fmt(s.date)}`;
@@ -224,5 +226,72 @@ export function followUp(c: Computed): FollowGroup[] {
     people: take(members.filter(p => p.flagged).sort((x, y) => (y.since || 0) - (x.since || 0))
       .map(p => ({ p, reason: `Last seen ${fmt(p.lastSeen!)} · ${Math.floor(p.since! / 7)} weeks ago` }))),
   });
+  groups.push({
+    key: 'now', title: 'Comes now and then',
+    rule: 'Not seen for 4 weeks or more. A gentle check-in.',
+    people: take(c.people.filter(p => p.kind !== 'leader' && !p.left && p.occasional && (p.since == null || p.since >= 28))
+      .map(p => ({ p, reason: p.lastSeen ? `Last seen ${fmt(p.lastSeen)}` : 'Not seen yet' }))),
+  });
   return groups;
+}
+
+/** The LC Live figures for one service. Venue, times and offering carry over from the last LC Live that had them. */
+export function lcExtra(S: Data, slot: Service): LcExtra {
+  const prev = [...S.services].filter(s => s.type === 'LC' && s.date < slot.date && s.lc).sort((a, b) => (a.date < b.date ? -1 : 1)).pop()?.lc || {};
+  const own = S.services.find(s => s.id === slot.id)?.lc || slot.lc || {};
+  return { venue: prev.venue, start: prev.start, end: prev.end, offering: prev.offering, ...own };
+}
+
+export interface LcCounts { pastors: number; ss: number; cs: number; shepherds: number; members: number; firstTimers: number; total: number }
+
+export function lcCounts(S: Data, slot: Service): LcCounts {
+  const set = new Set(S.att[slot.id] || []);
+  const here = S.people.filter(p => set.has(p.id));
+  const firstVisit = (id: string) => S.services.filter(s => (S.att[s.id] || []).includes(id)).map(s => s.date).sort()[0];
+  const ss = set.has(FRED) ? 1 : 0, cs = set.has(NELSON) ? 1 : 0;
+  const shepherds = here.filter(p => p.kind === 'leader' && p.id !== FRED && p.id !== NELSON).length;
+  const firstTimers = here.filter(p => p.kind === 'first' && firstVisit(p.id) === slot.date).length;
+  const members = here.length - ss - cs - shepherds - firstTimers;
+  const pastors = lcExtra(S, slot).pastors || 0;
+  return { pastors, ss, cs, shepherds, members, firstTimers, total: pastors + here.length };
+}
+
+/** The cell report sent after LC Live, in the format the church uses. */
+export function lcReportText(S: Data, slot: Service): string {
+  const x = lcExtra(S, slot);
+  const n = lcCounts(S, slot);
+  const v = (k?: number) => (k == null ? '0' : String(k));
+  const time = x.start || x.end ? `${x.start || ''} to ${x.end || ''}` : '';
+  return [
+    '*Name of cell:* Love Cell',
+    `*Name of MC:* ${x.mc || ''}`,
+    '*Name of cell shepherd:* Nelson Ansah',
+    `*Venue cell meeting was held:* ${x.venue || ''}`,
+    '',
+    'Starting and closing time:',
+    time,
+    '',
+    `*Attendance*: ${n.total}`,
+    `1. Pastors: ${n.pastors}`,
+    `2. Senior Shepherd: ${n.ss}`,
+    `3. Cell Shepherd: ${n.cs}`,
+    `4. Shepherds: ${n.shepherds}`,
+    `5. Members: ${n.members}`,
+    `6. First timers: ${n.firstTimers}`,
+    '',
+    `*Offering:* ${x.offering || ''}`,
+    `1. Midweek offering: ${x.midweek || ''}`,
+    `2. Bus offering: ${x.bus || ''}`,
+    '',
+    '*Message:*',
+    `* Preacher: ${x.preacher || ''}`,
+    `* Message title: ${x.title || ''}`,
+    `* Communion?: ${x.communion ? 'Yes' : 'No'}`,
+    '',
+    ' *Soul winning report* ',
+    `* Altar Call: ${v(x.altar)}`,
+    `* Cell Evangelism: ${v(x.evangelism)}`,
+    '',
+    `*Spectacular events*: ${x.events || 'N/A'}`,
+  ].join('\n');
 }

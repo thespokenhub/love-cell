@@ -20,8 +20,8 @@ function saved(S: Data): Data {
   return S;
 }
 
-export type Tab = 'home' | 'mark' | 'follow' | 'care' | 'people';
-export type PeopleFilter = 'all' | 'missing' | 'back' | 'once' | 'new' | 'regular' | 'onoff' | 'followup' | 'none' | 'old' | 'leaders' | 'left';
+export type Tab = 'home' | 'mark' | 'follow' | 'people' | 'stats';
+export type PeopleFilter = 'all' | 'missing' | 'back' | 'once' | 'new' | 'regular' | 'onoff' | 'followup' | 'none' | 'old' | 'leaders' | 'occasional' | 'left';
 export type OwnerFilter = 'all' | Owner;
 
 export interface UI {
@@ -32,7 +32,11 @@ export interface UI {
   pf: PeopleFilter;
   po: OwnerFilter;
   pq: string;
-  pv: 'people' | 'helpers';
+  pv: 'people' | 'byhelper' | 'helpers';
+  /** Follow up tab: who to reach, or the weekly care ticks. */
+  fv: 'reach' | 'care';
+  /** Stats tab section. */
+  sv: 'retention' | 'attendance' | 'helpers';
   careTask: Task;
   co: OwnerFilter;
   ftMode: 'week' | 'service';
@@ -49,7 +53,7 @@ export interface UI {
 }
 
 const initialUI: UI = {
-  tab: 'home', svcId: null, mf: 'all', q: '', pf: 'all', po: 'all', pq: '', pv: 'people', careTask: 'pray',
+  tab: 'home', svcId: null, mf: 'all', q: '', pf: 'all', po: 'all', pq: '', pv: 'people', fv: 'reach', sv: 'retention', careTask: 'pray',
   co: 'all', ftMode: 'week', personId: null, reportId: null, sheet: null, assignFor: null, meetingId: null, add: null, feedback: false, svcMode: 'back',
 };
 
@@ -63,7 +67,7 @@ interface Store {
   ui: UI;
   set: (patch: Partial<UI>) => void;
   commit: (data: Data) => void;
-  go: (tab: Tab, extra?: Partial<UI>) => void;
+  go: (tab: Tab | 'care', extra?: Partial<UI>) => void;
   toast: string | null;
   flash: (msg: string) => void;
   scrollRef: RefObject<HTMLDivElement>;
@@ -90,8 +94,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* storage full or blocked */ }
   }, []);
   const set = useCallback((patch: Partial<UI>) => setUi(u => ({ ...u, ...patch })), []);
-  const go = useCallback((tab: Tab, extra?: Partial<UI>) => {
-    setUi(u => ({ ...u, tab, personId: null, ...extra }));
+  const go = useCallback((tab: Tab | 'care', extra?: Partial<UI>) => {
+    // Care lives inside the Follow up tab.
+    const where: Partial<UI> = tab === 'care' ? { tab: 'follow', fv: 'care' } : tab === 'follow' ? { tab, fv: 'reach' } : { tab };
+    setUi(u => ({ ...u, ...where, personId: null, ...extra }));
     scrollRef.current?.scrollTo(0, 0);
   }, []);
   const flash = useCallback((msg: string) => {

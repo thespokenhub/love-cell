@@ -3,7 +3,7 @@ import { doneSet, followUp } from '../core/rules';
 import { useStore } from '../store';
 import { C, ownerOf } from '../theme';
 import { Av, Header, Progress, Seg, TickBox } from '../ui';
-import { careWeek } from './Care';
+import Care, { careWeek } from './Care';
 
 /** Count of people to reach this week, and how many are ticked: used on Home too. */
 export function useFollowCount() {
@@ -23,7 +23,10 @@ export default function FollowUp() {
 
   return (
     <div className="page">
-      <Header eyebrow="FOLLOW UP" title="Reach out this week" sub={`${careWeek(today)} · tick when you've called or messaged`} />
+      <Header eyebrow="FOLLOW UP" title={ui.fv === 'care' ? 'Helping them grow' : 'Reach out this week'}
+        sub={`${careWeek(today)} · ${ui.fv === 'care' ? "tick what you've done" : "tick when you've called or messaged"}`} />
+      <Seg fill value={ui.fv} onChange={fv => set({ fv })} options={[['reach', `Reach out · ${all.length - reached}`], ['care', 'Care']]} />
+      {ui.fv === 'care' ? <Care /> : <>
 
       <div className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
@@ -72,6 +75,7 @@ export default function FollowUp() {
           {stopped} stopped coming · see who →
         </div>
       )}
+      </>}
     </div>
   );
 }

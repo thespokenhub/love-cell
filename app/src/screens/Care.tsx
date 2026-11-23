@@ -4,7 +4,7 @@ import { doneSet, prayWithReady, readyOn } from '../core/rules';
 import { careSummary, members } from '../derive';
 import { useStore } from '../store';
 import { C, ownerOf } from '../theme';
-import { Av, Header, Progress, Seg, TickBox } from '../ui';
+import { Av, Progress, Seg, TickBox } from '../ui';
 
 export const careWeek = (today: string) => {
   const w = weekStart(today);
@@ -23,8 +23,7 @@ export default function Care() {
     .sort((a, b) => (a.locked ? 1 : 0) - (b.locked ? 1 : 0));
 
   return (
-    <div className="page">
-      <Header eyebrow="CARE" title="Helping them grow" sub={`${careWeek(today)} · tick what you've done`} />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 8 }}>
         {tasks.map(t => {
           const sel = t.k === tk;

@@ -1,6 +1,6 @@
 // Pure updates: each takes the saved Data and returns a new copy.
 import { addDays, weekStart } from './dates';
-import type { Data, Meeting, MgsExtra, Owner, Person, Slot, Task } from './types';
+import type { Data, LcExtra, Meeting, MgsExtra, Owner, Person, Slot, Task } from './types';
 
 const newId = (prefix: string) => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -70,4 +70,10 @@ export const deleteMeeting = (S: Data, id: string): Data => ({
 export function setMgs(S: Data, slot: Slot, patch: MgsExtra): Data {
   const T = withSvc(S, slot);
   return { ...T, services: T.services.map(s => (s.id === slot.id ? { ...s, mgs: { ...s.mgs, ...patch } } : s)) };
+}
+
+/** Saves the typed-in LC Live cell report figures on the service. */
+export function setLc(S: Data, slot: Slot, patch: LcExtra): Data {
+  const T = withSvc(S, slot);
+  return { ...T, services: T.services.map(s => (s.id === slot.id ? { ...s, lc: { ...s.lc, ...patch } } : s)) };
 }
