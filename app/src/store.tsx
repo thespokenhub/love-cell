@@ -3,6 +3,7 @@ import { localToday } from './core/dates';
 import { compute, nextSlot, type Computed } from './core/rules';
 import { seed } from './core/seed';
 import { applyUpdates } from './core/updates';
+import { dropEmptyFuture } from './core/actions';
 import type { Data, Owner, Slot, Task } from './core/types';
 
 const KEY = 'lovecell-data-v1';
@@ -10,7 +11,7 @@ const KEY = 'lovecell-data-v1';
 function load(): Data {
   try {
     const S = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (S && S.people && S.services && S.att) return saved(applyUpdates(S));
+    if (S && S.people && S.services && S.att) return saved(dropEmptyFuture(applyUpdates(S), pretendToday()));
   } catch { /* fall through to seed */ }
   return saved(applyUpdates(seed()));
 }

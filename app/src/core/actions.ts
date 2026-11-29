@@ -93,3 +93,15 @@ export function moveToCell(S: Data, ids: string[], cell: string | null, date: st
 }
 
 export const undoMove = (S: Data, id: string): Data => ({ ...S, people: S.people.map(p => (p.id === id ? { ...p, moved: null } : p)) });
+
+/**
+ * Removes services dated after today that nobody was marked at and that have no report figures.
+ * They only appear by accident (opening the next service early), and one would make the app think it's already that day.
+ */
+export function dropEmptyFuture(S: Data, today: string): Data {
+  const drop = S.services.filter(s => s.date > today && !(S.att[s.id] || []).length && !s.mgs && !s.lc).map(s => s.id);
+  if (!drop.length) return S;
+  const att = { ...S.att };
+  drop.forEach(id => delete att[id]);
+  return { ...S, services: S.services.filter(s => !drop.includes(s.id)), att };
+}

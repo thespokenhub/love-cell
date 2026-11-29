@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { weekStart } from './dates';
-import { addPerson, moveToCell, tick, toggleAttendance, undoMove } from './actions';
+import { addPerson, dropEmptyFuture, moveToCell, tick, toggleAttendance, undoMove } from './actions';
 import { compute, followUp, lcReportText, mgsReportText, nextSlot, reportText } from './rules';
 import { retention, sentOut, stillComing, trend, withoutHelper } from './stats';
 import { applyUpdates } from './updates';
@@ -417,5 +417,26 @@ describe('moving people to other cells', () => {
   it('counts people sent out, by cell', () => {
     const T = moveToCell(S, [kezia.id], 'Faith Cell', '2026-11-29');
     expect(sentOut(compute(T, '2026-11-29'))).toEqual({ total: 2, byCell: [['Cell not picked yet', 1], ['Faith Cell', 1]] });
+  });
+});
+
+describe('an empty service saved by accident ahead of time', () => {
+  it("is removed, so the app doesn't think it's already that day", () => {
+    const S = applyUpdates(seed());
+    const l2 = { id: 'L20261202', type: 'LC' as const, date: '2026-12-02' };
+    const T = { ...S, services: [...S.services, l2], att: { ...S.att, [l2.id]: [] } };
+    expect(compute(T, '2026-11-29').today).toBe('2026-12-02'); // the bug in the screenshot
+    const fixed = dropEmptyFuture(T, '2026-11-29');
+    expect(fixed.services.some(s => s.id === l2.id)).toBe(false);
+    expect(compute(fixed, '2026-11-29').today).toBe('2026-11-29');
+  });
+
+  it('keeps future services that have people marked or report figures, and empty past ones', () => {
+    const S = applyUpdates(seed());
+    const withPeople = { id: 'L20261202', type: 'LC' as const, date: '2026-12-02' };
+    const withReport = { id: 'M20261206', type: 'MGS' as const, date: '2026-12-06', mgs: { mc: 'Lampo' } };
+    const T = { ...S, services: [...S.services, withPeople, withReport], att: { ...S.att, [withPeople.id]: ['p2'] } };
+    expect(dropEmptyFuture(T, '2026-11-29')).toBe(T);
+    expect(dropEmptyFuture({ ...S, att: { ...S.att, M11: [] } }, '2026-11-29').services).toHaveLength(S.services.length);
   });
 });
