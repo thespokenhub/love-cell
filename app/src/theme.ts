@@ -35,6 +35,7 @@ const ST: Record<StatusKey, { bg: string; fg: string }> = {
   old: { bg: '#EEE6FA', fg: '#5B3A9E' },
   leader: { bg: '#111111', fg: '#FFFFFF' },
   occasional: { bg: '#E3EEF5', fg: '#2F5D7C' },
+  moved: { bg: '#DFF1EC', fg: '#1F6B5A' },
   none: { bg: '#F0EFEA', fg: '#66655F' },
   left: { bg: '#ECEAE4', fg: '#66655F' },
 };

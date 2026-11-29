@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { weekStart } from './dates';
-import { addPerson, tick, toggleAttendance } from './actions';
+import { addPerson, moveToCell, tick, toggleAttendance, undoMove } from './actions';
 import { compute, followUp, lcReportText, mgsReportText, nextSlot, reportText } from './rules';
-import { retention, stillComing, trend, withoutHelper } from './stats';
+import { retention, sentOut, stillComing, trend, withoutHelper } from './stats';
 import { applyUpdates } from './updates';
 import { seed } from './seed';
 
@@ -107,7 +107,7 @@ describe('update 1: full names and November', () => {
   const named = (n: string) => S.people.filter(p => p.name === n);
 
   it('runs once', () => {
-    expect(S.v).toBe(5);
+    expect(S.v).toBe(6);
     expect(applyUpdates(S)).toBe(S);
   });
 
@@ -136,7 +136,7 @@ describe('update 1: full names and November', () => {
 
   it('marks the helpers and who they look after', () => {
     const helpers = S.people.filter(p => p.helper).map(p => p.name);
-    expect(helpers).toHaveLength(12);
+    expect(helpers).toHaveLength(11); // 12, less Gloria Ayoola who moved to another cell (update 6)
     expect(helpers).toContain('Benedicta Dorvi');
     expect(named('Benedicta Dorvi')[0].kind).toBe('first');
     expect(named('Courage')[0].helperId).toBe(named('Lois Larbi')[0].id);
@@ -368,5 +368,54 @@ describe('update 5: Sarah and Ewuraesi Odeshie', () => {
     const T = applyUpdates(seed());
     expect(T.services.some(s => s.date === '2026-11-29')).toBe(false);
     expect(T.att.M11).toContain(T.people.find(p => p.name === 'Sarah')!.id);
+  });
+});
+
+describe('moving people to other cells', () => {
+  const S = applyUpdates(seed());
+  const gloria = S.people.find(p => p.name === 'Gloria Ayoola')!;
+  const kezia = S.people.find(p => p.name === 'Kezia')!;
+
+  it('moves Gloria Ayoola (update 6), cell still to be picked', () => {
+    expect(gloria.moved).toEqual({ cell: null, date: '2026-11-29' });
+    expect(gloria.helper).toBe(false);
+    expect(compute(S, '2026-11-29').byId[gloria.id].label).toBe('Moved to another cell');
+  });
+
+  it('saves the cell name and keeps the move date when the cell is picked later', () => {
+    const T = moveToCell(S, [gloria.id], 'Faith Cell', '2026-12-05');
+    expect(T.people.find(p => p.id === gloria.id)!.moved).toEqual({ cell: 'Faith Cell', date: '2026-11-29' });
+    expect(T.cells).toEqual(['Faith Cell']);
+    expect(moveToCell(T, [kezia.id], 'faith cell ', '2026-12-05').cells).toEqual(['Faith Cell']);
+    expect(undoMove(T, gloria.id).people.find(p => p.id === gloria.id)!.moved).toBeNull();
+  });
+
+  it('takes moved people off the weekly lists but keeps their history', () => {
+    const T = moveToCell(S, [kezia.id], 'Faith Cell', '2026-11-29');
+    const c = compute(T, '2026-11-29');
+    expect(c.byId[kezia.id].flagged).toBe(false);
+    expect(withoutHelper(c).map(p => p.id)).not.toContain(kezia.id);
+    expect(T.att.M11).toContain(kezia.id);
+    // She was still ours on 15 Nov, so she's on that day's absent list; moved before it, she isn't.
+    const m15 = T.services.find(s => s.date === '2026-11-15')!;
+    expect(reportText(T, m15, true).text).toContain('Kezia');
+    const early = moveToCell(S, [kezia.id], 'Faith Cell', '2026-11-01');
+    expect(reportText(early, m15, true).text).not.toContain('Kezia');
+  });
+
+  it('asks for a monthly check-in, and a check-in resets the month', () => {
+    const T = moveToCell(S, [kezia.id], 'Faith Cell', '2026-11-01');
+    const due = (U: typeof T, day: string) => followUp(compute(U, day), U).find(g => g.key === 'moved')!.people.map(x => x.p.id);
+    expect(due(T, '2026-11-20')).not.toContain(kezia.id); // under a month since the move
+    expect(due(T, '2026-11-29')).toContain(kezia.id);
+    const checked = tick(T, 'reach', kezia.id, '2026-11-29');
+    expect(due(checked, '2026-11-29')).toContain(kezia.id); // stays the week it's ticked
+    expect(due(checked, '2026-12-13')).not.toContain(kezia.id);
+    expect(due(checked, '2026-12-27')).toContain(kezia.id);
+  });
+
+  it('counts people sent out, by cell', () => {
+    const T = moveToCell(S, [kezia.id], 'Faith Cell', '2026-11-29');
+    expect(sentOut(compute(T, '2026-11-29'))).toEqual({ total: 2, byCell: [['Cell not picked yet', 1], ['Faith Cell', 1]] });
   });
 });

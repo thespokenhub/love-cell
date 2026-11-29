@@ -1,6 +1,6 @@
 import { fmt, fmtShort } from '../core/dates';
 import { newMeeting } from '../core/actions';
-import { dispName, meetingPeople } from '../core/rules';
+import { dispName, gone, meetingPeople } from '../core/rules';
 import type { PersonView } from '../core/types';
 import { attShort, firstTimers, helperStats, members } from '../derive';
 import { useStore, type PeopleFilter } from '../store';
@@ -12,7 +12,7 @@ export default function People() {
   const { c, ui, set } = useStore();
   const m = members(c);
   const firsts = firstTimers(c);
-  const olds = c.people.filter(p => p.kind === 'old' && !p.left);
+  const olds = c.people.filter(p => p.kind === 'old' && !gone(p));
   const helpers = c.people.filter(p => p.helper);
   return (
     <div className="page" style={{ gap: 10 }}>
@@ -37,10 +37,11 @@ function Everyone() {
     ['onoff', 'On and off', by('onoff')],
     ['followup', 'Needs a follow-up', by('followup')],
     ['none', 'Not seen yet', c.people.filter(p => p.key === 'none')],
-    ['old', 'Old members', c.people.filter(p => p.kind === 'old' && !p.left)],
+    ['old', 'Old members', c.people.filter(p => p.kind === 'old' && !gone(p))],
     ['leaders', 'Leaders', c.people.filter(p => p.kind === 'leader')],
     ['occasional', 'Now and then', c.people.filter(p => p.key === 'occasional')],
-    ['left', 'Stopped coming', c.people.filter(p => p.left && p.kind !== 'leader')],
+    ['moved', 'Moved to other cells', c.people.filter(p => p.key === 'moved')],
+    ['left', 'Stopped coming', c.people.filter(p => p.key === 'left')],
   ];
   const active = FD.find(f => f[0] === ui.pf) || FD[0];
   const pq = ui.pq.trim().toLowerCase();
@@ -91,6 +92,7 @@ function Everyone() {
         })}
         {list.length === 0 && <div className="row" style={{ padding: '30px 10px', textAlign: 'center', color: C.muted, fontSize: 14 }}>Nobody here.</div>}
       </div>
+      <div onClick={() => set({ sheet: 'move', moveIds: [] })} className="dashed-btn"><span>→</span>Move people to another cell</div>
     </div>
   );
 }

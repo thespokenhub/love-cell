@@ -12,6 +12,8 @@ export default function Attendance() {
   const cur = useCurrentSlot();
   const curSet = new Set(data.att[cur.id] || []);
   const q = ui.q.trim().toLowerCase();
+  // People who moved to another cell only show up when you search for them (they may visit).
+  const listed = (p: PersonView) => !p.left && (!p.moved || !!q || curSet.has(p.id));
   const match = (p: PersonView) => !q || p.name.toLowerCase().includes(q) || (p.id === 'p3' && 'ella'.includes(q));
 
   const toggle = (pid: string) => {
@@ -28,8 +30,8 @@ export default function Attendance() {
 
   const groups = ([
     ['Leaders', c.people.filter(p => p.kind === 'leader'), 'all'],
-    ["Nelson's people", c.people.filter(p => p.owner === 'Nelson' && !p.left), 'Nelson'],
-    ["Ella's people", c.people.filter(p => p.owner === 'Ella' && !p.left), 'Ella'],
+    ["Nelson's people", c.people.filter(p => p.owner === 'Nelson' && listed(p)), 'Nelson'],
+    ["Ella's people", c.people.filter(p => p.owner === 'Ella' && listed(p)), 'Ella'],
   ] as const)
     .filter(g => ui.mf === 'all' || ui.mf === g[2])
     .map(([title, l]) => ({ title, rows: l.filter(match) }));

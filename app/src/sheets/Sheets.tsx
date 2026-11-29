@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { addDays, fmt, fmtLong, fmtShort } from '../core/dates';
-import { addPerson, deleteMeeting, patchPerson, setLc, setMgs, shiftMeeting, toggleMeeting } from '../core/actions';
-import { dispName, lcCounts, lcExtra, lcReportText, meetingPeople, mgsCounts, mgsReportText, reportText, SVC_NAME } from '../core/rules';
+import { addPerson, deleteMeeting, moveToCell, patchPerson, setLc, setMgs, shiftMeeting, toggleMeeting } from '../core/actions';
+import { dispName, gone, lcCounts, lcExtra, lcReportText, meetingPeople, mgsCounts, mgsReportText, reportText, SVC_NAME } from '../core/rules';
 import type { LcExtra, MgsExtra, Owner } from '../core/types';
 import { useStore } from '../store';
 import { C, OWN, ownerOf } from '../theme';
@@ -192,7 +192,7 @@ export function ReportSheet({ svcId }: { svcId: string }) {
 export function PickSheet() {
   const { data, c, set, commit, flash } = useStore();
   const close = () => set({ sheet: null });
-  const rows = c.people.filter(p => p.kind !== 'leader' && !p.helper && !p.left)
+  const rows = c.people.filter(p => p.kind !== 'leader' && !p.helper && !gone(p))
     .sort((a, b) => (a.kind === 'old' ? 0 : 1) - (b.kind === 'old' ? 0 : 1));
   return (
     <Sheet onClose={close} z={46} topMin={120} maxHeight={640}>
@@ -228,7 +228,7 @@ export function AssignSheet({ helperId }: { helperId: string }) {
   if (!h) return null;
   const close = () => set({ sheet: null });
   const cand = c.people
-    .filter(p => p.kind !== 'leader' && !p.left && !p.helper && p.id !== h.id)
+    .filter(p => p.kind !== 'leader' && !gone(p) && !p.helper && p.id !== h.id)
     .sort((a, b) => (a.kind === 'first' ? 0 : 1) - (b.kind === 'first' ? 0 : 1));
   return (
     <Sheet onClose={close} z={46} maxHeight={700}>
@@ -298,6 +298,80 @@ export function MeetingSheet({ meetingId }: { meetingId: string }) {
       </div>
       <button onClick={close} className="btn" style={{ flex: 'none' }}>Done</button>
       <div onClick={() => { commit(deleteMeeting(data, m.id)); close(); }} className="tap" style={{ textAlign: 'center', fontSize: 13, color: C.down, padding: 2 }}>Remove this meeting</div>
+    </Sheet>
+  );
+}
+
+/** Move one person (from their page) or several (from People) to another cell in the bacenta. */
+export function MoveSheet({ ids }: { ids: string[] }) {
+  const { data, c, today, set, commit, flash } = useStore();
+  const [picked, setPicked] = useState<string[]>(ids);
+  const one = ids.length === 1 ? c.byId[ids[0]] : null;
+  const [cell, setCell] = useState(one?.moved?.cell || '');
+  const [q, setQ] = useState('');
+  const cells = data.cells || [];
+  const close = () => set({ sheet: null, moveIds: [] });
+  const ql = q.trim().toLowerCase();
+  const candidates = c.people.filter(p => p.kind !== 'leader' && !gone(p) && (!ql || p.name.toLowerCase().includes(ql)));
+  const ok = picked.length > 0 && !!cell.trim();
+
+  const move = () => {
+    if (!ok) return;
+    // Helpers who move leave their people without a helper: say so, so nobody is missed.
+    const orphans = c.people.filter(p => p.helperId && picked.includes(p.helperId) && !picked.includes(p.id) && !gone(p)).length;
+    commit(moveToCell(data, picked, cell, today));
+    close();
+    const who = picked.length === 1 ? c.byId[picked[0]].name : `${picked.length} people`;
+    flash(`${who} moved to ${cell.trim()}` + (orphans ? ` · ${orphans} of their people need a new helper` : ''));
+  };
+
+  return (
+    <Sheet onClose={close} z={46} gap={14} maxHeight="92%">
+      <div style={{ flex: 'none' }}>
+        <div className="sheet-title">{one ? (one.moved ? 'Which cell?' : `Move ${one.name}`) : 'Move people to another cell'}</div>
+        <div className="sub">Their new cell looks after them from now on. You'll get a monthly check-in in Follow up.</div>
+      </div>
+      {!one && (
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <input className="find" value={q} onChange={e => setQ(e.target.value)} placeholder="Find" style={{ flex: 'none' }} />
+          <div className="noscroll" style={{ overflowY: 'auto', minHeight: 120, display: 'flex', flexDirection: 'column' }}>
+            {candidates.map(p => {
+              const on = picked.includes(p.id);
+              const toggle = () => setPicked(on ? picked.filter(x => x !== p.id) : [...picked, p.id]);
+              return (
+                <div key={p.id} onClick={toggle} className="row tap" style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 50 }}>
+                  <Av name={p.name} o={ownerOf(p)} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 15, fontWeight: 500 }}>{p.name}</div>
+                    <div className="small">{p.label}{p.helper ? ' · Helper' : ''}</div>
+                  </div>
+                  <TickBox on={on} size={32} onTick={toggle} />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 'none' }}>
+        <div className="label">WHICH CELL?</div>
+        {cells.length > 0 && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {cells.map(x => {
+              const on = x.toLowerCase() === cell.trim().toLowerCase();
+              return (
+                <div key={x} onClick={() => setCell(x)} className="tap"
+                  style={{ height: 34, padding: '0 12px', borderRadius: 9, boxSizing: 'border-box', display: 'flex', alignItems: 'center', fontSize: 13, fontWeight: 500, background: on ? '#1F6B5A' : '#FFF', color: on ? '#FFF' : C.ink, border: `1px solid ${on ? '#1F6B5A' : C.line}` }}>{x}</div>
+              );
+            })}
+          </div>
+        )}
+        <input id="move-cell" value={cell} onChange={e => setCell(e.target.value)} placeholder={cells.length ? 'Or type another cell' : "The cell's name"} autoComplete="off" autoCapitalize="words"
+          style={{ height: 48, borderRadius: 12, border: `1px solid ${C.line}`, background: C.canvas, padding: '0 12px', fontFamily: 'inherit', fontSize: 16, color: C.ink, outline: 'none' }} />
+      </div>
+      <button onClick={move} className="btn" style={{ flex: 'none', background: ok ? '#1F6B5A' : C.switchOff, color: ok ? '#FFF' : C.muted }}>
+        {one?.moved ? 'Save' : picked.length > 1 ? `Move ${picked.length} people` : 'Move'}
+      </button>
+      <div onClick={close} className="link-btn" style={{ flex: 'none' }}>Cancel</div>
     </Sheet>
   );
 }

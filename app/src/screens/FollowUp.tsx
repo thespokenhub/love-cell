@@ -8,7 +8,7 @@ import Care, { careWeek } from './Care';
 /** Count of people to reach this week, and how many are ticked: used on Home too. */
 export function useFollowCount() {
   const { data, c, today } = useStore();
-  const all = followUp(c).flatMap(g => g.people);
+  const all = followUp(c, data).flatMap(g => g.people);
   const done = doneSet(data, 'reach', today);
   return { total: all.length, done: all.filter(x => done.has(x.p.id)).length };
 }
@@ -16,7 +16,7 @@ export function useFollowCount() {
 export default function FollowUp() {
   const { data, c, today, ui, set, go, commit } = useStore();
   const done = doneSet(data, 'reach', today);
-  const groups = followUp(c).map(g => ({ ...g, people: g.people.filter(x => ui.co === 'all' || x.p.owner === ui.co) }));
+  const groups = followUp(c, data).map(g => ({ ...g, people: g.people.filter(x => ui.co === 'all' || x.p.owner === ui.co) }));
   const all = groups.flatMap(g => g.people);
   const reached = all.filter(x => done.has(x.p.id)).length;
   const stopped = c.people.filter(p => p.left && p.kind !== 'leader').length;

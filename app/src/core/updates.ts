@@ -221,7 +221,15 @@ function update5(S: Data): Data {
   return T;
 }
 
-const UPDATES = [update1, update2, update3, update4, update5];
+/** Update 6 (29 Nov 2026): Gloria Ayoola is moving to another cell in the bacenta. Which cell is picked on her page. */
+function update6(S: Data): Data {
+  return {
+    ...S,
+    people: S.people.map(p => (norm(p.name) === 'gloria ayoola' && !p.moved ? { ...p, moved: { cell: null, date: '2026-11-29' }, helper: false } : p)),
+  };
+}
+
+const UPDATES = [update1, update2, update3, update4, update5, update6];
 
 /** Runs any updates this data hasn't had yet. Returns the same object when there's nothing to do. */
 export function applyUpdates(S: Data): Data {

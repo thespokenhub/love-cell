@@ -77,3 +77,19 @@ export function setLc(S: Data, slot: Slot, patch: LcExtra): Data {
   const T = withSvc(S, slot);
   return { ...T, services: T.services.map(s => (s.id === slot.id ? { ...s, lc: { ...s.lc, ...patch } } : s)) };
 }
+
+/**
+ * Moves people to another cell (or changes which cell). They stop being helpers, and the cell
+ * name is saved so it can be picked next time. Pass cell null to keep it unpicked.
+ */
+export function moveToCell(S: Data, ids: string[], cell: string | null, date: string): Data {
+  const name = cell?.trim() || null;
+  const cells = name && !(S.cells || []).some(x => x.toLowerCase() === name.toLowerCase()) ? [...(S.cells || []), name] : S.cells;
+  return {
+    ...S,
+    ...(cells ? { cells } : {}),
+    people: S.people.map(p => (ids.includes(p.id) ? { ...p, moved: { cell: name, date: p.moved?.date || date }, helper: false } : p)),
+  };
+}
+
+export const undoMove = (S: Data, id: string): Data => ({ ...S, people: S.people.map(p => (p.id === id ? { ...p, moved: null } : p)) });

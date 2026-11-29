@@ -4,7 +4,7 @@ import People from './screens/People';
 import PersonPage from './screens/PersonPage';
 import FollowUp from './screens/FollowUp';
 import Stats from './screens/Stats';
-import { AddSheet, AssignSheet, MeetingSheet, PickSheet, ReportSheet } from './sheets/Sheets';
+import { AddSheet, AssignSheet, MeetingSheet, MoveSheet, PickSheet, ReportSheet } from './sheets/Sheets';
 import FeedbackSheet from './sheets/Feedback';
 import { useStore, type Tab } from './store';
 
@@ -35,6 +35,7 @@ export default function App() {
       {ui.sheet === 'pick' && <PickSheet />}
       {ui.sheet === 'assign' && ui.assignFor && <AssignSheet helperId={ui.assignFor} />}
       {ui.sheet === 'meeting' && ui.meetingId && <MeetingSheet meetingId={ui.meetingId} />}
+      {ui.sheet === 'move' && <MoveSheet ids={ui.moveIds} />}
       {ui.add && <AddSheet />}
       {ui.reportId && <ReportSheet svcId={ui.reportId} />}
       {ui.feedback && <FeedbackSheet />}

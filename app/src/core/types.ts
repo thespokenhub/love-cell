@@ -13,6 +13,8 @@ export interface Person {
   left?: string | null;
   /** Not with the cell week to week, but comes now and then (date marked). */
   occasional?: string | null;
+  /** Moved to another cell in the bacenta, which accounts for them now. `cell` is null until it's picked. */
+  moved?: { cell: string | null; date: string } | null;
 }
 
 export interface Service {
@@ -76,6 +78,8 @@ export interface Data {
   att: Record<string, string[]>;
   care?: Care;
   meetings?: Meeting[];
+  /** The other cells in the bacenta, for moving people. */
+  cells?: string[];
   /** How many one-time updates (core/updates.ts) this data has had. */
   v?: number;
 }
@@ -85,7 +89,7 @@ export interface Slot extends Service {
   isNew?: boolean;
 }
 
-export type StatusKey = 'leader' | 'old' | 'none' | 'new' | 'regular' | 'onoff' | 'followup' | 'left' | 'occasional';
+export type StatusKey = 'leader' | 'old' | 'none' | 'new' | 'regular' | 'onoff' | 'followup' | 'left' | 'occasional' | 'moved';
 
 export interface PersonView extends Person {
   visits: Service[];

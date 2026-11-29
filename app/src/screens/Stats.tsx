@@ -1,5 +1,6 @@
+import { gone } from '../core/rules';
 import { fmtShort } from '../core/dates';
-import { retention, stillComing, trend, withoutHelper } from '../core/stats';
+import { retention, sentOut, stillComing, trend, withoutHelper } from '../core/stats';
 import { helperStats } from '../derive';
 import { useStore } from '../store';
 import { C, ownerOf } from '../theme';
@@ -22,6 +23,7 @@ export default function Stats() {
         <AfterEightCard />
         <FirstTimersChart />
         <OwnerSplit />
+        <SentOutCard />
       </>}
       {ui.sv === 'helpers' && <HelperStats />}
     </div>
@@ -104,7 +106,7 @@ function HelperStats() {
   const { data, c, go, set } = useStore();
   const helpers = c.people.filter(p => p.helper);
   const none = withoutHelper(c);
-  const covered = c.people.filter(p => p.helperId && c.byId[p.helperId]?.helper && !p.left).length;
+  const covered = c.people.filter(p => p.helperId && c.byId[p.helperId]?.helper && !gone(p)).length;
   const last = c.svcs[c.svcs.length - 1];
   const rows = helpers.map(h => {
     const hs = helperStats(data, c, h);
@@ -146,4 +148,24 @@ function HelperStats() {
     </div>
     <div onClick={byHelper} className="dashed-btn">See everyone grouped by helper →</div>
   </>;
+}
+
+/** People moved to other cells in the bacenta: sent out, not lost. */
+function SentOutCard() {
+  const { c, go } = useStore();
+  const s = sentOut(c);
+  return (
+    <div onClick={() => go('people', { pf: 'moved', po: 'all', pq: '', pv: 'people' })} className="card pad tap" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <div className="card-title">Sent to other cells</div>
+        <div style={{ fontSize: 22, fontWeight: 600, color: '#1F6B5A' }}>{s.total}</div>
+      </div>
+      {s.total === 0 ? <div className="sub">Nobody yet.</div> : s.byCell.map(([cell, n]) => (
+        <div key={cell} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+          <span style={{ color: cell === 'Cell not picked yet' ? C.muted : C.ink }}>{cell}</span>
+          <span className="mono" style={{ fontWeight: 600 }}>{n}</span>
+        </div>
+      ))}
+    </div>
+  );
 }

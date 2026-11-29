@@ -1,6 +1,6 @@
 import { addDays, fmt } from '../core/dates';
-import { patchPerson, tick } from '../core/actions';
-import { dispName, doneSet, prayWithReady, readyOn, SVC_NAME, TASKS } from '../core/rules';
+import { patchPerson, tick, undoMove } from '../core/actions';
+import { dispName, doneSet, gone, prayWithReady, readyOn, SVC_NAME, TASKS } from '../core/rules';
 import type { Kind, Owner, Person, PersonView } from '../core/types';
 import { attShort, helperStats } from '../derive';
 import { useStore } from '../store';
@@ -66,6 +66,21 @@ export default function PersonPage({ p }: { p: PersonView }) {
           </div>
         </div>
 
+        {!isLeader && p.moved && (
+          <div style={{ background: '#DFF1EC', borderRadius: 14, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#1F6B5A' }}>{p.moved.cell ? `Moved to ${p.moved.cell}` : 'Moved to another cell'}</div>
+              <div className="small" style={{ lineHeight: 1.45 }}>
+                {p.moved.cell ? `On ${fmt(p.moved.date)}. ${p.moved.cell} looks after them now.` : `On ${fmt(p.moved.date)}. Pick which cell they joined.`} You'll see them in Follow up once a month for a check-in.
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <div onClick={() => set({ sheet: 'move', moveIds: [p.id] })} className="pill-btn" style={p.moved.cell ? { background: '#FFF', border: '1px solid #BFDCD3' } : { background: '#1F6B5A', color: '#FFF' }}>{p.moved.cell ? 'Change cell' : 'Pick the cell'}</div>
+              <div onClick={() => { commit(undoMove(data, p.id)); flash(p.name + ' is back with Love Cell'); }} className="pill-btn" style={{ background: '#FFF', border: '1px solid #BFDCD3' }}>They're back with us</div>
+            </div>
+          </div>
+        )}
+
         {!isLeader && p.left && (
           <div style={{ background: C.track, borderRadius: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -76,7 +91,7 @@ export default function PersonPage({ p }: { p: PersonView }) {
           </div>
         )}
 
-        {!isLeader && !p.left && p.occasional && (
+        {!isLeader && !gone(p) && p.occasional && (
           <div style={{ background: '#E3EEF5', borderRadius: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 600, color: '#2F5D7C' }}>Comes now and then</div>
@@ -88,7 +103,7 @@ export default function PersonPage({ p }: { p: PersonView }) {
 
         {!isLeader && p.helper && <HelperCard p={p} />}
 
-        {!isLeader && !p.helper && !p.left && (
+        {!isLeader && !p.helper && !gone(p) && (
           <div className="card list" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 15, fontWeight: 600 }}>Looked after by</div>
             {helpers.length > 0 ? (
@@ -107,12 +122,12 @@ export default function PersonPage({ p }: { p: PersonView }) {
           </div>
         )}
 
-        {!isLeader && !p.helper && !p.left && (
+        {!isLeader && !p.helper && !gone(p) && (
           <div onClick={() => { patch({ helper: true }); flash(p.name + ' is now a helper'); }} className="tap"
             style={{ height: 48, borderRadius: 14, background: C.ink, color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600 }}>Make {name} a helper</div>
         )}
 
-        {!isLeader && (
+        {!isLeader && !p.moved && (
           <div className="card list" style={{ padding: '4px 16px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ fontSize: 15, fontWeight: 600, padding: '12px 0 6px' }}>Care this week</div>
             {TASKS.map(t => {
@@ -167,11 +182,15 @@ export default function PersonPage({ p }: { p: PersonView }) {
             <Seg<Kind> fill value={p.kind} onChange={kind => patch({ kind })} options={[['first', 'First-timer'], ['old', 'Old member']]} />
           </div>
         )}
-        {!isLeader && !p.left && !p.occasional && (
+        {!isLeader && !gone(p) && !p.occasional && (
           <div onClick={() => { patch({ occasional: today }); flash(p.name + ' marked as coming now and then'); }} className="tap"
             style={{ height: 46, borderRadius: 12, border: `1px solid ${C.line}`, background: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 500, color: '#2F5D7C' }}>They come now and then</div>
         )}
-        {!isLeader && !p.left && (
+        {!isLeader && !gone(p) && (
+          <div onClick={() => set({ sheet: 'move', moveIds: [p.id] })} className="tap"
+            style={{ height: 46, borderRadius: 12, border: `1px solid ${C.line}`, background: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 500, color: '#1F6B5A' }}>Moved to another cell</div>
+        )}
+        {!isLeader && !gone(p) && (
           <div onClick={() => { patch({ left: today, helper: false, occasional: null }); flash(p.name + ' marked as stopped coming'); }} className="tap"
             style={{ height: 46, borderRadius: 12, border: `1px solid ${C.line}`, background: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 500, color: C.down }}>They won't be coming anymore</div>
         )}

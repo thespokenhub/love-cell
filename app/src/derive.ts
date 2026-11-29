@@ -1,9 +1,9 @@
 // View numbers shared by several screens, all worked out from the saved data and today.
 import { fmtShort } from './core/dates';
-import { doneSet, prayWithReady, readyOn, TASKS, type Computed } from './core/rules';
+import { type Computed, doneSet, gone, prayWithReady, readyOn, TASKS } from './core/rules';
 import type { Data, PersonView, Task } from './core/types';
 
-export const members = (c: Computed) => c.people.filter(p => p.kind !== 'leader' && !p.left);
+export const members = (c: Computed) => c.people.filter(p => p.kind !== 'leader' && !gone(p));
 export const firstTimers = (c: Computed) => c.people.filter(p => p.kind === 'first' && !!p.firstVisit);
 export const cameBackOf = (firsts: PersonView[]) => firsts.filter(p => p.visits.length > 1).length;
 export const pctOf = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
@@ -42,7 +42,7 @@ export function careSummary(S: Data, c: Computed): TaskSummary[] {
 export interface HelperStats { mine: PersonView[]; svc: string; meet: string; atLast: string; looking: string }
 
 export function helperStats(S: Data, c: Computed, h: PersonView): HelperStats {
-  const mine = c.people.filter(p => p.helperId === h.id && !p.left && p.kind !== 'leader' && p.id !== h.id);
+  const mine = c.people.filter(p => p.helperId === h.id && !gone(p) && p.kind !== 'leader' && p.id !== h.id);
   const meetings = S.meetings || [];
   const mt = meetings.filter(m => m.present.includes(h.id)).length;
   const last4 = c.svcs.slice(-4);

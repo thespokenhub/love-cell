@@ -21,7 +21,7 @@ function saved(S: Data): Data {
 }
 
 export type Tab = 'home' | 'mark' | 'follow' | 'people' | 'stats';
-export type PeopleFilter = 'all' | 'missing' | 'back' | 'once' | 'new' | 'regular' | 'onoff' | 'followup' | 'none' | 'old' | 'leaders' | 'occasional' | 'left';
+export type PeopleFilter = 'all' | 'missing' | 'back' | 'once' | 'new' | 'regular' | 'onoff' | 'followup' | 'none' | 'old' | 'leaders' | 'occasional' | 'moved' | 'left';
 export type OwnerFilter = 'all' | Owner;
 
 export interface UI {
@@ -42,7 +42,9 @@ export interface UI {
   ftMode: 'week' | 'service';
   personId: string | null;
   reportId: string | null;
-  sheet: 'assign' | 'pick' | 'meeting' | null;
+  sheet: 'assign' | 'pick' | 'meeting' | 'move' | null;
+  /** Who the Move sheet is for; empty means pick people in the sheet. */
+  moveIds: string[];
   assignFor: string | null;
   meetingId: string | null;
   /** null = closed; otherwise the service chosen up front (undefined = default). */
@@ -54,7 +56,7 @@ export interface UI {
 
 const initialUI: UI = {
   tab: 'home', svcId: null, mf: 'all', q: '', pf: 'all', po: 'all', pq: '', pv: 'people', fv: 'reach', sv: 'numbers', careTask: 'pray',
-  co: 'all', ftMode: 'week', personId: null, reportId: null, sheet: null, assignFor: null, meetingId: null, add: null, feedback: false, svcMode: 'back',
+  co: 'all', ftMode: 'week', personId: null, reportId: null, sheet: null, assignFor: null, moveIds: [], meetingId: null, add: null, feedback: false, svcMode: 'back',
 };
 
 interface Store {

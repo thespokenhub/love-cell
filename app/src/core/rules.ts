@@ -4,6 +4,9 @@ import type { Data, LcExtra, Person, PersonView, Service, Slot, SvcType, Task } 
 
 export const SVC_NAME: Record<SvcType, string> = { MGS: 'MGS', LC: 'LC Live' };
 
+/** No longer with Love Cell week to week: stopped coming, or moved to another cell. */
+export const gone = (p: Person) => !!(p.left || p.moved);
+
 const WINDOW_DAYS = 56; // first 2 months = 8 weeks
 const FLAG_DAYS = 21; // not seen for 3+ weeks
 const PRAY_WITH_DAYS = 45; // 1½ months
@@ -49,10 +52,11 @@ export function compute(S: Data, todayIn: string): Computed {
         r.label = STATUS_LABEL[r.key];
       }
     }
-    if (p.left && p.kind !== 'leader') { r.key = 'left'; r.label = 'Stopped coming'; }
+    if (p.moved && p.kind !== 'leader') { r.key = 'moved'; r.label = p.moved.cell ? `Moved to ${p.moved.cell}` : 'Moved to another cell'; }
+    else if (p.left && p.kind !== 'leader') { r.key = 'left'; r.label = 'Stopped coming'; }
     else if (p.occasional && p.kind !== 'leader') { r.key = 'occasional'; r.label = 'Comes now and then'; }
-    r.helper = !!p.helper && !p.left && p.kind !== 'leader';
-    r.flagged = p.id !== NELSON && !p.left && !p.occasional && !!ls && (r.since ?? 0) >= FLAG_DAYS;
+    r.helper = !!p.helper && !gone(p) && p.kind !== 'leader';
+    r.flagged = p.id !== NELSON && !gone(p) && !p.occasional && !!ls && (r.since ?? 0) >= FLAG_DAYS;
     return r;
   });
   const byId: Record<string, PersonView> = {};
@@ -79,7 +83,7 @@ export function absentFrom(S: Data, slot: Service): Person[] {
   const set = new Set(S.att[slot.id] || []);
   const cameBefore = (id: string) => S.services.some(s => s.date < slot.date && (S.att[s.id] || []).includes(id));
   return S.people.filter(p => !set.has(p.id) && (p.kind === 'leader' ||
-    ((!p.left || p.left > slot.date) && !p.occasional && cameBefore(p.id))));
+    ((!p.left || p.left > slot.date) && (!p.moved || p.moved.date > slot.date) && !p.occasional && cameBefore(p.id))));
 }
 
 /** Ella first, then Nelson's people, then Ella's people, in the order they were added. */
@@ -182,7 +186,7 @@ export const TASKS: { k: Task; label: string; short: string; hint: string }[] = 
 export const meetingPeople = (people: PersonView[]) => people.filter(p => p.id === ELLA || p.helper);
 
 export interface FollowGroup {
-  key: 'missed' | 'once' | 'gone' | 'now';
+  key: 'missed' | 'once' | 'gone' | 'now' | 'moved';
   title: string;
   /** The rule, in plain words. */
   rule: string;
@@ -195,11 +199,12 @@ export interface FollowGroup {
  * - once: came once, at least a week ago, and hasn't been back
  * - gone: not seen for 3+ weeks
  * - now: people who come now and then, not seen for 4+ weeks (a gentle check-in)
+ * - moved: people moved to other cells, once a month (a check-in ticked as reached resets the month)
  * Leaders and people who stopped coming are left out.
  */
-export function followUp(c: Computed): FollowGroup[] {
+export function followUp(c: Computed, S?: Data): FollowGroup[] {
   const { svcs, sets, today } = c;
-  const members = c.people.filter(p => p.kind !== 'leader' && !p.left && !p.occasional);
+  const members = c.people.filter(p => p.kind !== 'leader' && !gone(p) && !p.occasional);
   const used = new Set<string>();
   const take = (l: { p: PersonView; reason: string }[]) => l.filter(x => !used.has(x.p.id) && used.add(x.p.id));
   const svcLabel = (s: Service) => `${SVC_NAME[s.type]} ${fmt(s.date)}`;
@@ -229,8 +234,25 @@ export function followUp(c: Computed): FollowGroup[] {
   groups.push({
     key: 'now', title: 'Comes now and then',
     rule: 'Not seen for 4 weeks or more. A gentle check-in.',
-    people: take(c.people.filter(p => p.kind !== 'leader' && !p.left && p.occasional && (p.since == null || p.since >= 28))
+    people: take(c.people.filter(p => p.kind !== 'leader' && !gone(p) && p.occasional && (p.since == null || p.since >= 28))
       .map(p => ({ p, reason: p.lastSeen ? `Last seen ${fmt(p.lastSeen)}` : 'Not seen yet' }))),
+  });
+  // Moved people: due a month after the move, then a month after each check-in. Kept on the list the week they're ticked.
+  const reach = S?.care?.reach || {};
+  const week = weekStart(today);
+  const lastCheck = (id: string) => Object.keys(reach).filter(w => reach[w].includes(id)).sort().pop() || null;
+  groups.push({
+    key: 'moved', title: 'Moved to other cells',
+    rule: 'A monthly check-in. Their new cell looks after them now.',
+    people: take(c.people.filter(p => p.kind !== 'leader' && p.moved && !p.left).filter(p => {
+      const last = lastCheck(p.id);
+      if (last === week) return true;
+      return days(last && last > p.moved!.date ? last : p.moved!.date, today) >= 28;
+    }).map(p => {
+      const last = lastCheck(p.id);
+      const where = p.moved!.cell || 'another cell';
+      return { p, reason: last && last > p.moved!.date ? `${where} · last check-in week of ${fmt(last)}` : `${where} · moved ${fmt(p.moved!.date)}` };
+    })),
   });
   return groups;
 }
