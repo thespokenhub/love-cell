@@ -62,7 +62,9 @@ interface Store {
   c: Computed;
   today: string;
   next: Slot;
-  /** Recorded services plus the next one. */
+  /** False until the day of the next service: it can be seen, but not marked. */
+  nextOpen: boolean;
+  /** Recorded services, plus the next one once its day has come. */
   slots: Slot[];
   ui: UI;
   set: (patch: Partial<UI>) => void;
@@ -107,16 +109,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(() => {
-    const c = compute(data, pretendToday());
+    const realToday = pretendToday();
+    const c = compute(data, realToday);
     const next = nextSlot(c.svcs, c.today);
-    return { data, c, today: c.today, next, slots: [...c.svcs, next], ui, set, commit, go, toast, flash, scrollRef };
+    const nextOpen = next.date <= realToday;
+    return { data, c, today: c.today, next, nextOpen, slots: nextOpen ? [...c.svcs, next] : c.svcs, ui, set, commit, go, toast, flash, scrollRef };
   }, [data, ui, toast, set, commit, go, flash]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-/** The service picked in Attendance, or the next one. */
+/** The service picked in Attendance; otherwise the next one if its day has come, or else the latest one. */
 export const useCurrentSlot = () => {
   const { slots, next, ui } = useStore();
-  return slots.find(s => s.id === ui.svcId) || next;
+  return slots.find(s => s.id === ui.svcId) || slots[slots.length - 1] || next;
 };

@@ -2,6 +2,7 @@
 // They match people by name, so they work on whatever is already saved, including people added on the phone.
 import type { Data, Kind, Owner, Person, SvcType } from './types';
 import { ELLA, FRED, NELSON } from './seed';
+import { nextSlot } from './rules';
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -182,7 +183,45 @@ function update4(S: Data): Data {
   return { ...S, people: S.people.map(p => (p.owner === 'Nelson' && norm(p.name) === 'george' ? { ...p, name: 'Emmanuella George' } : p)) };
 }
 
-const UPDATES = [update1, update2, update3, update4];
+/** Adds someone (or finds them if they were already added on the phone) and marks them at the given dates. */
+function addAndMark(S: Data, who: { name: string; first: string; owner: Owner; kind: Kind }, dates: string[]): Data {
+  let T = S;
+  const existing = T.people.find(p => p.kind !== 'leader' && (norm(p.name) === norm(who.name) || new RegExp(`^${who.first}[^a-z]*$`).test(norm(p.name))));
+  let id: string;
+  if (existing) {
+    id = existing.id;
+    T = { ...T, people: T.people.map(p => (p.id === id ? { ...p, name: who.name, kind: who.kind } : p)) };
+  } else {
+    id = 'p-' + norm(who.name).replace(/[^a-z0-9]+/g, '-');
+    T = { ...T, people: [...T.people, { id, name: who.name, owner: who.owner, kind: who.kind }] };
+  }
+  for (const date of dates) {
+    let svc = T.services.find(x => x.date === date);
+    if (!svc) {
+      // Only open a new service if it's the next one due, so no earlier unmarked service gets skipped.
+      const last = [...T.services].sort((a, b) => (a.date < b.date ? -1 : 1)).pop();
+      const due = last ? nextSlot(T.services.slice().sort((a, b) => (a.date < b.date ? -1 : 1)), last.date) : null;
+      if (!due || due.date !== date) continue;
+      svc = { id: due.id, type: due.type, date: due.date };
+      T = { ...T, services: [...T.services, svc] };
+    }
+    const sid = svc.id;
+    T = { ...T, att: { ...T.att, [sid]: [...new Set([...(T.att[sid] || []), id])] } };
+  }
+  return T;
+}
+
+/**
+ * Update 5 (29 Nov 2026): Sarah first came on 11 Oct (the day Hannah first came) and came again today.
+ * Ewuraesi Odeshie is an old member who came today.
+ */
+function update5(S: Data): Data {
+  let T = addAndMark(S, { name: 'Sarah', first: 'sarah', owner: 'Nelson', kind: 'first' }, ['2026-10-11', '2026-11-29']);
+  T = addAndMark(T, { name: 'Ewuraesi Odeshie', first: 'ewuraesi', owner: 'Nelson', kind: 'old' }, ['2026-11-29']);
+  return T;
+}
+
+const UPDATES = [update1, update2, update3, update4, update5];
 
 /** Runs any updates this data hasn't had yet. Returns the same object when there's nothing to do. */
 export function applyUpdates(S: Data): Data {

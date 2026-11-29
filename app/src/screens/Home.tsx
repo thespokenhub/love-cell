@@ -9,7 +9,7 @@ import { useFollowCount } from './FollowUp';
 import { ServiceChart } from './Charts';
 
 export default function Home() {
-  const { c, today, next, set, go } = useStore();
+  const { c, today, next, nextOpen, set, go } = useStore();
   const { svcs, sets, people } = c;
   const firsts = firstTimers(c);
   const week = weekStart(today);
@@ -63,8 +63,12 @@ export default function Home() {
           <div className="mono" style={{ fontSize: 10, letterSpacing: '.08em', color: '#B8B6AE' }}>NEXT · {when}</div>
           <div style={{ fontSize: 17, fontWeight: 600 }}>{SVC_NAME[next.type]}</div>
         </div>
-        <button onClick={() => go('mark', { svcId: next.id })}
-          style={{ height: 44, padding: '0 16px', borderRadius: 12, border: 'none', background: C.accent, color: C.ink, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Attendance</button>
+        {nextOpen ? (
+          <button onClick={() => go('mark', { svcId: next.id })}
+            style={{ height: 44, padding: '0 16px', borderRadius: 12, border: 'none', background: C.accent, color: C.ink, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Attendance</button>
+        ) : (
+          <div className="mono" style={{ fontSize: 10, color: '#B8B6AE', textAlign: 'right', lineHeight: 1.4, flex: 'none' }}>OPENS ON<br />THE DAY</div>
+        )}
       </div>
 
       {last && (

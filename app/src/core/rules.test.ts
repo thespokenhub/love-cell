@@ -107,7 +107,7 @@ describe('update 1: full names and November', () => {
   const named = (n: string) => S.people.filter(p => p.name === n);
 
   it('runs once', () => {
-    expect(S.v).toBe(4);
+    expect(S.v).toBe(5);
     expect(applyUpdates(S)).toBe(S);
   });
 
@@ -119,8 +119,8 @@ describe('update 1: full names and November', () => {
     expect(at('2026-11-15')).toHaveLength(24);
   });
 
-  it('keeps the October totals (L14 is 24 once the two Josephines are one person)', () => {
-    expect(['M11', 'L14', 'M18', 'L21'].map(id => S.att[id].length)).toEqual([17, 24, 28, 15]);
+  it('keeps the October totals (L14 is 24 once the two Josephines are one person; M11 is 18 with Sarah)', () => {
+    expect(['M11', 'L14', 'M18', 'L21'].map(id => S.att[id].length)).toEqual([18, 24, 28, 15]);
   });
 
   it('gives full names without making copies', () => {
@@ -176,7 +176,7 @@ describe('update 1: full names and November', () => {
     expect(T.people.filter(p => p.name === 'Josephine' && p.owner === 'Ella')).toHaveLength(1);
     const jm = id('Josephine Mamle');
     expect(['M11', 'L14', 'M18', 'L21'].filter(s => T.att[s].includes(jm))).toEqual(['M11', 'L14', 'M18', 'L21']);
-    expect(['M11', 'L14', 'M18', 'L21'].map(s => T.att[s].length)).toEqual([17, 24, 28, 15]);
+    expect(['M11', 'L14', 'M18', 'L21'].map(s => T.att[s].length)).toEqual([18, 24, 28, 15]);
   });
 
   it('puts Henrietta Boateng with Ella (update 2), also on phones that already had update 1', () => {
@@ -334,5 +334,39 @@ describe('stats', () => {
     expect(none).not.toContain('Courage');
     expect(none).not.toContain('Lois Larbi');
     expect(none).toContain('Kezia');
+  });
+});
+
+describe('update 5: Sarah and Ewuraesi Odeshie', () => {
+  it("marks Sarah on 11 Oct and today, and Ewuraesi today, when today's MGS is the one due", () => {
+    // As on the phone: everything up to LC Live 25 Nov recorded.
+    const before = applyUpdates({ ...seed(), v: 0 });
+    const upTo25 = { ...before, v: 4, services: [...before.services, { id: 'L20261125', type: 'LC' as const, date: '2026-11-25' }], att: { ...before.att, L20261125: ['p1', 'p2'] } };
+    const T = applyUpdates(upTo25);
+    const id = (n: string) => T.people.find(p => p.name === n)!.id;
+    const m29 = T.services.find(s => s.date === '2026-11-29')!;
+    expect(m29).toMatchObject({ id: 'M20261129', type: 'MGS' });
+    expect(T.att.M11).toContain(id('Sarah'));
+    expect(T.att[m29.id]).toEqual(expect.arrayContaining([id('Sarah'), id('Ewuraesi Odeshie')]));
+    expect(T.people.find(p => p.name === 'Ewuraesi Odeshie')!.kind).toBe('old');
+    const sarah = compute(T, '2026-11-29').byId[id('Sarah')];
+    expect(sarah.firstVisit).toBe('2026-10-11');
+    expect(sarah.visits).toHaveLength(2);
+  });
+
+  it('uses someone already added on the phone instead of making a copy', () => {
+    const all = applyUpdates({ ...seed(), v: 0 });
+    const before = { ...all, people: all.people.filter(p => !/^(Sarah|Ewuraesi)/.test(p.name)) }; // as it was before update 5
+    const phone = { ...before, v: 4, people: [...before.people, { id: 'x9', name: 'Ewuraesi', owner: 'Nelson' as const, kind: 'first' as const }],
+      services: [...before.services, { id: 'M20261129', type: 'MGS' as const, date: '2026-11-29' }], att: { ...before.att, M20261129: ['p1', 'p2', 'x9'] } };
+    const T = applyUpdates(phone);
+    expect(T.people.filter(p => /^Ewuraesi/.test(p.name))).toEqual([expect.objectContaining({ id: 'x9', name: 'Ewuraesi Odeshie', kind: 'old' })]);
+  });
+
+  it("doesn't skip over services that haven't been marked yet", () => {
+    // Last recorded is 15 Nov: 29 Nov isn't due yet, so it isn't created.
+    const T = applyUpdates(seed());
+    expect(T.services.some(s => s.date === '2026-11-29')).toBe(false);
+    expect(T.att.M11).toContain(T.people.find(p => p.name === 'Sarah')!.id);
   });
 });
