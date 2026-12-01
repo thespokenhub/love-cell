@@ -143,11 +143,6 @@ function Helpers({ helpers }: { helpers: PersonView[] }) {
                 <div key={l}><div style={{ fontSize: 11, color: C.muted }}>{l}</div><div className="mono" style={{ fontSize: 15, fontWeight: 600 }}>{v}</div></div>
               ))}
             </div>
-            {hs.mine.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', marginTop: -4 }}>
-                {hs.mine.map(p => <PersonRow key={p.id} p={p} />)}
-              </div>
-            )}
           </div>
         );
       })}

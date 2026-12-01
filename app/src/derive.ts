@@ -42,7 +42,7 @@ export function careSummary(S: Data, c: Computed): TaskSummary[] {
 export interface HelperStats { mine: PersonView[]; svc: string; meet: string; atLast: string; looking: string }
 
 export function helperStats(S: Data, c: Computed, h: PersonView): HelperStats {
-  const mine = c.people.filter(p => p.helperId === h.id && !gone(p) && p.kind !== 'leader' && p.id !== h.id);
+  const mine = c.people.filter(p => p.lookedAfterBy === h.id && !gone(p) && p.id !== h.id);
   const meetings = S.meetings || [];
   const mt = meetings.filter(m => m.present.includes(h.id)).length;
   const last4 = c.svcs.slice(-4);

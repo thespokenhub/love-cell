@@ -16,7 +16,7 @@ export default function PersonPage({ p }: { p: PersonView }) {
   const isLeader = p.kind === 'leader';
   const patch = (x: Partial<Person>) => commit(patchPerson(data, p.id, x));
   const helpers = c.people.filter(h => h.helper);
-  const curHelper = p.helperId && c.byId[p.helperId]?.helper ? p.helperId : null;
+  const curHelper = p.lookedAfterBy;
   const name = dispName(p);
 
   return (
@@ -101,17 +101,17 @@ export default function PersonPage({ p }: { p: PersonView }) {
           </div>
         )}
 
-        {!isLeader && p.helper && <HelperCard p={p} />}
+        {p.helper && <HelperCard p={p} />}
 
         {!isLeader && !p.helper && !gone(p) && (
           <div className="card list" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 15, fontWeight: 600 }}>Looked after by</div>
             {helpers.length > 0 ? (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {[{ id: null as string | null, label: 'Nobody' }, ...helpers.filter(h => h.id !== p.id).map(h => ({ id: h.id as string | null, label: h.name }))].map(ch => {
+                {[{ id: null as string | null, label: 'Nobody' }, ...helpers.filter(h => h.id !== p.id).map(h => ({ id: h.id as string | null, label: dispName(h) }))].map(ch => {
                   const sel = curHelper === ch.id;
                   return (
-                    <div key={ch.id ?? 'none'} onClick={() => patch({ helperId: ch.id })} className="tap"
+                    <div key={ch.id ?? 'none'} onClick={() => patch({ helperId: ch.id ?? '' })} className="tap"
                       style={{ height: 34, padding: '0 12px', borderRadius: 9, background: sel ? C.ink : '#FFF', color: sel ? '#FFF' : C.ink, border: `1px solid ${sel ? C.ink : C.line}`, display: 'flex', alignItems: 'center', fontSize: 13, fontWeight: 500, boxSizing: 'border-box' }}>{ch.label}</div>
                   );
                 })}
@@ -227,7 +227,9 @@ function HelperCard({ p }: { p: PersonView }) {
           <div className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{attShort(q, c)}</div>
         </div>
       ))}
-      <div onClick={() => commit(patchPerson(data, p.id, { helper: false }))} className="tap" style={{ fontSize: 12, color: '#B8B6AE', textDecoration: 'underline', alignSelf: 'flex-start' }}>No longer a helper</div>
+      {p.kind !== 'leader' && (
+        <div onClick={() => commit(patchPerson(data, p.id, { helper: false }))} className="tap" style={{ fontSize: 12, color: '#B8B6AE', textDecoration: 'underline', alignSelf: 'flex-start' }}>No longer a helper</div>
+      )}
     </div>
   );
 }

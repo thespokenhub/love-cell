@@ -106,7 +106,7 @@ function HelperStats() {
   const { data, c, go, set } = useStore();
   const helpers = c.people.filter(p => p.helper);
   const none = withoutHelper(c);
-  const covered = c.people.filter(p => p.helperId && c.byId[p.helperId]?.helper && !gone(p)).length;
+  const covered = c.people.filter(p => p.lookedAfterBy && !gone(p)).length;
   const last = c.svcs[c.svcs.length - 1];
   const rows = helpers.map(h => {
     const hs = helperStats(data, c, h);

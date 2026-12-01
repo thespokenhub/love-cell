@@ -21,6 +21,7 @@ Most changes come from Nelson's feedback, sent from the app as a GitHub issue. R
 - Seed totals (unit-tested): M11 = 17, L14 = 25, M18 = 28, L21 = 15; 40 first-timers. After the updates L14 is 24 (Nelson's "Josephine" and "Josephine Mamle" were the same person, merged in update 3) and M11 is 18 (Sarah, update 5).
 - The next service can be seen but not marked until its day (`nextOpen` in the store).
 - People moved to another cell (`moved`) or who stopped coming (`left`) are `gone()`: off attendance, care, follow-up, helpers and the absent list from that date, but their history stays. Moved people get a monthly check-in in Follow up.
+- Ella counts as a helper. Who looks after someone is `lookedAfterBy`: their chosen helper, else Ella for Ella's people, else nobody (`helperId: ''` means nobody on purpose).
 - Real data lives only on Nelson's phone. To change saved records (names, past attendance), add an update to `app/src/core/updates.ts`; never rely on the seed. Never remove or reorder existing updates.
 
 ## Writing

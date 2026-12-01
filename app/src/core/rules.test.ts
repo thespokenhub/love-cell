@@ -440,3 +440,28 @@ describe('an empty service saved by accident ahead of time', () => {
     expect(dropEmptyFuture({ ...S, att: { ...S.att, M11: [] } }, '2026-11-29').services).toHaveLength(S.services.length);
   });
 });
+
+describe('Ella looks after people too', () => {
+  const S = applyUpdates(seed());
+  const id = (n: string) => S.people.find(p => p.name === n)!.id;
+
+  it("counts as a helper, and her own people are hers unless given to someone else", () => {
+    const c = compute(S, '2026-12-01');
+    expect(c.byId.p3.helper).toBe(true);
+    expect(c.byId[id('Theresa')].lookedAfterBy).toBe('p3');
+    expect(withoutHelper(c).map(p => p.name)).not.toContain('Theresa');
+    expect(withoutHelper(c).map(p => p.name)).toContain('Kezia');
+  });
+
+  it('can be given Nelson\'s people, and her own people can go to another helper or to nobody', () => {
+    const tracy = id('Tracy NeeQuaye');
+    let T = { ...S, people: S.people.map(p => (p.name === 'Kezia' ? { ...p, helperId: 'p3' } : p.name === 'Theresa' ? { ...p, helperId: tracy } : p.name === 'Linda Ansomah' ? { ...p, helperId: '' } : p)) };
+    const c = compute(T, '2026-12-01');
+    expect(c.byId[id('Kezia')].lookedAfterBy).toBe('p3');
+    expect(c.byId[id('Theresa')].lookedAfterBy).toBe(tracy);
+    expect(c.byId[id('Linda Ansomah')].lookedAfterBy).toBeNull();
+    // A helper who moves away: their people fall back (Ella's people to Ella, others to nobody).
+    T = moveToCell(T, [tracy], 'Faith Cell', '2026-12-01');
+    expect(compute(T, '2026-12-01').byId[id('Theresa')].lookedAfterBy).toBe('p3');
+  });
+});

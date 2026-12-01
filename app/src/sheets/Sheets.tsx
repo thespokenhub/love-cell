@@ -233,21 +233,21 @@ export function AssignSheet({ helperId }: { helperId: string }) {
   return (
     <Sheet onClose={close} z={46} maxHeight={700}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10 }}>
-        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.2 }}>Who is {h.name} looking after?</div>
-        <div className="badge">{cand.filter(p => p.helperId === h.id).length} picked</div>
+        <div style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.2 }}>Who is {dispName(h)} looking after?</div>
+        <div className="badge">{cand.filter(p => p.lookedAfterBy === h.id).length} picked</div>
       </div>
       <div className="noscroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
         {cand.map(p => {
-          const on = p.helperId === h.id;
-          const other = p.helperId && p.helperId !== h.id && c.byId[p.helperId]?.helper ? c.byId[p.helperId] : null;
+          const on = p.lookedAfterBy === h.id;
+          const other = p.lookedAfterBy && p.lookedAfterBy !== h.id ? c.byId[p.lookedAfterBy] : null;
           const o = ownerOf(p);
-          const toggle = () => commit(patchPerson(data, p.id, { helperId: on ? null : h.id }));
+          const toggle = () => commit(patchPerson(data, p.id, { helperId: on ? '' : h.id }));
           return (
             <div key={p.id} onClick={toggle} className="row tap" style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 54 }}>
               <Av name={p.name} o={o} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 15, fontWeight: 500 }}>{p.name}</div>
-                <div className="small">{other ? `With ${other.name} · tap to move` : `${o.label} · ${p.label}`}</div>
+                <div className="small">{other ? `With ${dispName(other)} · tap to move` : `${o.label} · ${p.label}`}</div>
               </div>
               <TickBox on={on} size={32} onTick={toggle} />
             </div>
@@ -318,7 +318,7 @@ export function MoveSheet({ ids }: { ids: string[] }) {
   const move = () => {
     if (!ok) return;
     // Helpers who move leave their people without a helper: say so, so nobody is missed.
-    const orphans = c.people.filter(p => p.helperId && picked.includes(p.helperId) && !picked.includes(p.id) && !gone(p)).length;
+    const orphans = c.people.filter(p => p.lookedAfterBy && picked.includes(p.lookedAfterBy) && !picked.includes(p.id) && !gone(p)).length;
     commit(moveToCell(data, picked, cell, today));
     close();
     const who = picked.length === 1 ? c.byId[picked[0]].name : `${picked.length} people`;

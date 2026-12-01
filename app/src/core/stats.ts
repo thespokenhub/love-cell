@@ -35,8 +35,7 @@ export function trend(c: Computed) {
 
 /** Members who should have a helper but don't yet (not leaders, helpers, Nelson, or people who stopped coming). */
 export function withoutHelper(c: Computed) {
-  const helpers = new Set(c.people.filter(p => p.helper).map(p => p.id));
-  return c.people.filter(p => p.kind !== 'leader' && p.id !== NELSON && !gone(p) && !p.helper && !(p.helperId && helpers.has(p.helperId)));
+  return c.people.filter(p => p.kind !== 'leader' && p.id !== NELSON && !gone(p) && !p.helper && !p.lookedAfterBy);
 }
 
 /** People moved to other cells, by cell. */

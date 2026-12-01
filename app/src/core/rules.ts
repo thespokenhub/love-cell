@@ -33,7 +33,7 @@ export function compute(S: Data, todayIn: string): Computed {
     const ls = visits.length ? visits[visits.length - 1].date : null;
     const r: PersonView = {
       ...p, visits, firstVisit: fv, firstSvc: visits[0] || null, lastSeen: ls,
-      since: ls ? days(ls, today) : null, key: 'none', label: 'Not seen yet', helper: false, flagged: false,
+      since: ls ? days(ls, today) : null, key: 'none', label: 'Not seen yet', helper: false, flagged: false, lookedAfterBy: null,
     };
     if (p.kind === 'leader') { r.key = 'leader'; r.label = p.role || 'Leader'; }
     else if (p.kind === 'old') { r.key = 'old'; r.label = 'Old member'; }
@@ -55,9 +55,15 @@ export function compute(S: Data, todayIn: string): Computed {
     if (p.moved && p.kind !== 'leader') { r.key = 'moved'; r.label = p.moved.cell ? `Moved to ${p.moved.cell}` : 'Moved to another cell'; }
     else if (p.left && p.kind !== 'leader') { r.key = 'left'; r.label = 'Stopped coming'; }
     else if (p.occasional && p.kind !== 'leader') { r.key = 'occasional'; r.label = 'Comes now and then'; }
-    r.helper = !!p.helper && !gone(p) && p.kind !== 'leader';
+    // Ella is a shepherd, so she looks after people too, alongside the helpers.
+    r.helper = p.id === ELLA || (!!p.helper && !gone(p) && p.kind !== 'leader');
     r.flagged = p.id !== NELSON && !gone(p) && !p.occasional && !!ls && (r.since ?? 0) >= FLAG_DAYS;
     return r;
+  });
+  const helpers = new Set(people.filter(p => p.helper).map(p => p.id));
+  people.forEach(p => {
+    if (p.kind === 'leader' || p.helper || p.helperId === '') return;
+    p.lookedAfterBy = p.helperId && helpers.has(p.helperId) ? p.helperId : p.owner === 'Ella' ? ELLA : null;
   });
   const byId: Record<string, PersonView> = {};
   people.forEach(p => (byId[p.id] = p));

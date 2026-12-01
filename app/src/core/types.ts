@@ -9,6 +9,7 @@ export interface Person {
   kind: Kind;
   role?: string;
   helper?: boolean;
+  /** The helper looking after them. '' means "nobody" chosen on purpose (Ella's people otherwise default to Ella). */
   helperId?: string | null;
   left?: string | null;
   /** Not with the cell week to week, but comes now and then (date marked). */
@@ -105,4 +106,6 @@ export interface PersonView extends Person {
   week?: number;
   helper: boolean;
   flagged: boolean;
+  /** Who looks after them: their chosen helper, else Ella for Ella's people, else nobody. */
+  lookedAfterBy: string | null;
 }
